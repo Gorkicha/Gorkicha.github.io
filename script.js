@@ -13,163 +13,208 @@ function init3DEye() {
     window.addEventListener('resize', resize);
     resize();
 
-    function transform(v, cosY, sinY, cosX, sinX) {
-        const x1 = v.x * cosY + v.z * sinY;
-        const z1 = -v.x * sinY + v.z * cosY;
-        const y2 = v.y * cosX - z1 * sinX;
-        const z2 = v.y * sinX + z1 * cosX;
-        return { x: x1, y: y2, z: z2 };
-    }
+    // Генерируем плотное 3D-облако символов для детализированного глаза
+    const particles = [];
 
-    function project(v, cx, cy, scaleBase) {
-        const fov = 8.5;
-        const perspective = fov / (fov - v.z);
-        return {
-            sx: cx + v.x * scaleBase * perspective,
-            sy: cy + v.y * scaleBase * perspective,
-            sz: v.z
-        };
-    }
+    // 1. Внешнее и внутреннее веко (многослойная 3D-дуга с толщиной)
+    const lidSteps = 110;
+    for (let i = 0; i <= lidSteps; i++) {
+        const t = (i / lidSteps) * 2 - 1; // от -1 до 1
+        const x = t * 2.55;
+        const archOuter = Math.pow(Math.max(0, 1 - t * t), 0.78) * 1.15;
+        const archInner = Math.pow(Math.max(0, 1 - t * t), 0.88) * 0.92;
 
-    const faces = [];
+        // Толщина по глубине Z для объема при вращении
+        for (let z = -0.24; z <= 0.24; z += 0.12) {
+            const isEdge = Math.abs(z) > 0.15;
+            // Верхнее веко
+            particles.push({
+                x, y: -archOuter, z,
+                char: isEdge ? '#' : '@',
+                baseAlpha: isEdge ? 0.65 : 1.0,
+                size: 13
+            });
+            particles.push({
+                x: x * 0.94, y: -archInner, z: z * 0.8,
+                char: '=',
+                baseAlpha: 0.75,
+                size: 11
+            });
 
-    function addPrism(pts2D, depth, color, emissive = false) {
-        const zF = depth / 2;
-        const zB = -depth / 2;
-        const front = pts2D.map(p => ({ x: p.x, y: p.y, z: zF }));
-        const back = pts2D.map(p => ({ x: p.x, y: p.y, z: zB }));
-
-        faces.push({ verts: front, color, type: 'cap', emissive });
-        faces.push({ verts: [...back].reverse(), color, type: 'cap', emissive });
-
-        for (let i = 0; i < pts2D.length; i++) {
-            const next = (i + 1) % pts2D.length;
-            faces.push({
-                verts: [front[i], front[next], back[next], back[i]],
-                color,
-                type: 'side',
-                emissive
+            // Нижнее веко
+            particles.push({
+                x, y: archOuter, z,
+                char: isEdge ? '#' : '@',
+                baseAlpha: isEdge ? 0.65 : 1.0,
+                size: 13
+            });
+            particles.push({
+                x: x * 0.94, y: archInner, z: z * 0.8,
+                char: '=',
+                baseAlpha: 0.75,
+                size: 11
             });
         }
     }
 
-    // 1. Строим верхнее и нижнее веко по сегментам (без искажений заливки!)
-    const segs = 24;
-    const outerW = 2.45, outerH = 1.08;
-    const innerW = 2.15, innerH = 0.82;
+    // 2. Сферическое глазное яблоко и детализированная радужка с лучами
+    const rings = 16;
+    for (let r = 1; r <= rings; r++) {
+        const radius = (r / rings) * 0.86;
+        // Выпуклость сферы по оси Z (глаз объемный, как полусфера)
+        const zSphere = Math.cos((r / rings) * (Math.PI / 2)) * 0.42;
+        const count = Math.floor(14 + r * 4.5);
 
-    for (let i = 0; i < segs; i++) {
-        const t1 = (i / segs) * 2 - 1;
-        const t2 = ((i + 1) / segs) * 2 - 1;
+        for (let j = 0; j < count; j++) {
+            const angle = (j / count) * Math.PI * 2;
+            const px = Math.cos(angle) * radius;
+            const py = Math.sin(angle) * radius;
 
-        const ox1 = t1 * outerW, oy1 = Math.pow(1 - Math.abs(t1), 0.78) * outerH;
-        const ox2 = t2 * outerW, oy2 = Math.pow(1 - Math.abs(t2), 0.78) * outerH;
+            // Обрезаем всё, что выходит за пределы разреза век
+            const maxArchAtX = Math.pow(Math.max(0, 1 - Math.pow(px / 2.4, 2)), 0.88) * 0.90;
+            if (Math.abs(py) > maxArchAtX) continue;
 
-        const ix1 = t1 * innerW, iy1 = Math.pow(1 - Math.abs(t1), 0.82) * innerH;
-        const ix2 = t2 * innerW, iy2 = Math.pow(1 - Math.abs(t2), 0.82) * innerH;
+            // Веретенообразный вертикальный зрачок в центре
+            const pupilWidth = Math.cos((py / 0.68) * (Math.PI / 2)) * 0.19;
+            const isPupil = Math.abs(py) < 0.66 && Math.abs(px) < pupilWidth;
 
-        // Верхняя дуга
-        addPrism([
-            { x: ox1, y: -oy1 }, { x: ox2, y: -oy2 },
-            { x: ix2, y: -iy2 }, { x: ix1, y: -iy1 }
-        ], 0.28, { r: 20, g: 165, b: 70 });
+            if (isPupil) {
+                // Глубокий темный зрачок с редкими символами и бликом
+                const isGlint = px < -0.04 && py < -0.18 && py > -0.35;
+                particles.push({
+                    x: px, y: py, z: zSphere + 0.08,
+                    char: isGlint ? '✦' : '·',
+                    baseAlpha: isGlint ? 1.0 : 0.35,
+                    size: isGlint ? 14 : 10,
+                    isBright: isGlint
+                });
+            } else {
+                // Лучи радужки (чередование плотных и легких символов)
+                const isRay = (j % 2 === 0);
+                let char = ':';
+                if (r > 13) char = '%';       // Темный ободок радужки (лимб)
+                else if (isRay) char = '+';   // Волокна радужки
+                else char = '.';
 
-        // Нижняя дуга
-        addPrism([
-            { x: ox1, y: oy1 }, { x: ix1, y: iy1 },
-            { x: ix2, y: iy2 }, { x: ox2, y: oy2 }
-        ], 0.28, { r: 20, g: 165, b: 70 });
+                particles.push({
+                    x: px, y: py, z: zSphere,
+                    char,
+                    baseAlpha: r > 13 ? 0.9 : (isRay ? 0.72 : 0.42),
+                    size: 11
+                });
+            }
+        }
     }
 
-    // 2. Вертикальная центральная ось (острый клинок сверху донизу)
-    addPrism([
-        { x: 0, y: -1.85 },
-        { x: 0.08, y: -1.45 },
-        { x: 0.06, y: 1.45 },
-        { x: 0, y: 1.85 },
-        { x: -0.06, y: 1.45 },
-        { x: -0.08, y: -1.45 }
-    ], 0.36, { r: 45, g: 225, b: 105 }, true);
+    // 3. Центральная вертикальная ось-игла (проходит сквозь весь глаз)
+    for (let y = -1.95; y <= 1.95; y += 0.09) {
+        // Не перекрываем сам зрачок, ось идет сверху и снизу от него
+        if (Math.abs(y) < 0.72) continue;
+        for (let z = -0.15; z <= 0.15; z += 0.15) {
+            const isTip = Math.abs(y) > 1.7;
+            particles.push({
+                x: 0, y, z,
+                char: isTip ? '^' : '|',
+                baseAlpha: z === 0 ? 0.95 : 0.45,
+                size: 13,
+                isBright: z === 0
+            });
+        }
+    }
 
-    // 3. Светящийся вертикальный зрачок-кристалл
-    addPrism([
-        { x: 0, y: -0.72 },
-        { x: 0.22, y: -0.2 },
-        { x: 0.22, y: 0.2 },
-        { x: 0, y: 0.72 },
-        { x: -0.22, y: 0.2 },
-        { x: -0.22, y: -0.2 }
-    ], 0.48, { r: 90, g: 255, b: 145 }, true);
+    // 4. Внешнее голографическое кольцо из символов-кодов по орбите
+    const orbitChars = "01DELTA◈CORP*SS14+LUNA:";
+    const orbitCount = 64;
+    for (let i = 0; i < orbitCount; i++) {
+        const a = (i / orbitCount) * Math.PI * 2;
+        particles.push({
+            x: Math.cos(a) * 2.85,
+            y: Math.sin(a) * 2.85,
+            z: 0,
+            char: orbitChars[i % orbitChars.length],
+            baseAlpha: 0.45,
+            size: 10,
+            isOrbit: true
+        });
+    }
 
-    // 4. Внутренние декоративные элементы по бокам от зрачка
-    addPrism([
-        { x: -1.1, y: -0.22 }, { x: -0.96, y: -0.22 },
-        { x: -0.96, y: 0.08 }, { x: -1.1, y: 0.08 }
-    ], 0.22, { r: 30, g: 190, b: 85 });
-
-    addPrism([
-        { x: 0.96, y: -0.08 }, { x: 1.1, y: -0.08 },
-        { x: 1.1, y: 0.22 }, { x: 0.96, y: 0.22 }
-    ], 0.22, { r: 30, g: 190, b: 85 });
-
-    const lightDir = { x: -0.35, y: -0.55, z: 0.75 };
-    let angleY = 0.25;
+    let angleY = 0;
+    let orbitAngle = 0;
 
     function render() {
         ctx.clearRect(0, 0, width, height);
 
-        angleY += 0.005;
-        const angleX = Math.sin(angleY * 0.65) * 0.12;
+        // Медленное, плавное 3D-вращение
+        angleY += 0.0045;
+        orbitAngle -= 0.003;
+        const angleX = Math.sin(angleY * 0.7) * 0.16;
 
         const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
         const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
 
-        // Размещаем 3D-глаз в верхней части экрана, чтобы текст его не перекрывал!
+        // Наклон для внешнего орбитального кольца
+        const oCosY = Math.cos(orbitAngle), oSinY = Math.sin(orbitAngle);
+        const oCosX = Math.cos(0.55), oSinX = Math.sin(0.55);
+
         const cx = width / 2;
-        const cy = height * 0.31;
-        const scaleBase = Math.min(width, height) * 0.135;
+        const cy = height * 0.30;
+        const scaleBase = Math.min(width, height) * 0.14;
 
-        const renderList = faces.map(face => {
-            const tVerts = face.verts.map(v => transform(v, cosY, sinY, cosX, sinX));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
 
-            const v1 = { x: tVerts[1].x - tVerts[0].x, y: tVerts[1].y - tVerts[0].y, z: tVerts[1].z - tVerts[0].z };
-            const v2 = { x: tVerts[2].x - tVerts[0].x, y: tVerts[2].y - tVerts[0].y, z: tVerts[2].z - tVerts[0].z };
-            const nx = v1.y * v2.z - v1.z * v2.y;
-            const ny = v1.z * v2.x - v1.x * v2.z;
-            const nz = v1.x * v2.y - v1.y * v2.x;
-            const len = Math.hypot(nx, ny, nz) || 1;
+        const projected = [];
 
-            const dot = (nx / len) * lightDir.x + (ny / len) * lightDir.y + (nz / len) * lightDir.z;
-            const lightFactor = (face.emissive ? 0.55 : 0.3) + Math.max(0, dot) * 0.85;
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            let x1, y2, z2;
 
-            const pVerts = tVerts.map(v => project(v, cx, cy, scaleBase));
-            const avgZ = tVerts.reduce((sum, v) => sum + v.z, 0) / tVerts.length;
-
-            return { pVerts, avgZ, color: face.color, lightFactor, type: face.type, emissive: face.emissive };
-        });
-
-        renderList.sort((a, b) => a.avgZ - b.avgZ);
-
-        for (let i = 0; i < renderList.length; i++) {
-            const item = renderList[i];
-            const { r, g, b } = item.color;
-            const f = item.lightFactor;
-
-            ctx.beginPath();
-            item.pVerts.forEach((p, idx) => {
-                if (idx === 0) ctx.moveTo(p.sx, p.sy);
-                else ctx.lineTo(p.sx, p.sy);
-            });
-            ctx.closePath();
-
-            ctx.fillStyle = `rgb(${Math.min(255, r * f)}, ${Math.min(255, g * f)}, ${Math.min(255, b * f)})`;
-            ctx.fill();
-
-            if (item.type === 'side') {
-                ctx.strokeStyle = 'rgba(130, 255, 170, 0.35)';
-                ctx.lineWidth = 0.8;
-                ctx.stroke();
+            if (p.isOrbit) {
+                x1 = p.x * oCosY + p.z * oSinY;
+                const z1 = -p.x * oSinY + p.z * oCosY;
+                y2 = p.y * oCosX - z1 * oSinX;
+                z2 = p.y * oSinX + z1 * oCosX;
+            } else {
+                x1 = p.x * cosY + p.z * sinY;
+                const z1 = -p.x * sinY + p.z * cosY;
+                y2 = p.y * cosX - z1 * sinX;
+                z2 = p.y * sinX + z1 * cosX;
             }
+
+            const fov = 8.5;
+            const persp = fov / (fov - z2);
+
+            projected.push({
+                sx: cx + x1 * scaleBase * persp,
+                sy: cy + y2 * scaleBase * persp,
+                sz: z2,
+                persp,
+                char: p.char,
+                baseAlpha: p.baseAlpha,
+                size: p.size,
+                isBright: p.isBright
+            });
+        }
+
+        // Сортируем от дальних символов к ближним для правильного 3D-объема
+        projected.sort((a, b) => a.sz - b.sz);
+
+        for (let i = 0; i < projected.length; i++) {
+            const pt = projected[i];
+            // Затухание дальних слоев (эффект глубины)
+            const depthShade = Math.max(0.2, Math.min(1.1, (pt.sz + 1.2) / 1.8));
+            const alpha = Math.min(1, pt.baseAlpha * depthShade);
+            const fontSize = Math.round(pt.size * pt.persp);
+
+            ctx.font = `bold ${fontSize}px "Share Tech Mono", monospace`;
+
+            if (pt.isBright && pt.sz > 0) {
+                ctx.fillStyle = `rgba(190, 255, 210, ${alpha})`;
+            } else {
+                ctx.fillStyle = `rgba(51, 255, 102, ${alpha})`;
+            }
+
+            ctx.fillText(pt.char, pt.sx, pt.sy);
         }
 
         requestAnimationFrame(render);
@@ -182,7 +227,7 @@ const bootLines = [
     "BIOS DATE 12/31/2564 14:22:09 VER 14.8.8",
     "CPU: DELTA-CORP QUANTUM CORE @ 4.20 THz",
     "CHECKING MEMORY... 65536 MB OK",
-    "INITIALIZING OPTIC SYMBOL... [OK]",
+    "INITIALIZING ASCII OPTIC MATRIX... [OK]",
     "CONNECTING TO SECTOR: LUNA FRONTIER [18+]...",
     "DECRYPTING TRANSMISSION PACKET...",
     "WARNING: VHS SIGNAL INTERFERENCE DETECTED",
