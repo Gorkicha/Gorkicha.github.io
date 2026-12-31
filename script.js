@@ -13,136 +13,115 @@ function init3DEye() {
     window.addEventListener('resize', resize);
     resize();
 
-    // Координаты мыши для плавного слежения взглядом
-    let targetYaw = 0, targetPitch = 0;
-    let currentYaw = 0, currentPitch = 0;
+    // Пиксельная матрица символа (25x19) по вашему референсу
+    // 1 - основной контур и вертикальная ось, 2 - детали/зазубрины
+    const sprite = [
+        "0000000000001000000000000",
+        "0000000000001000000000000",
+        "0000000000011100000000000",
+        "0000000010111110100000000",
+        "0000000111101011110000000",
+        "0000001100001000011000000",
+        "0000011000001000001100000",
+        "0000110010001000000110000",
+        "0001100010011100000011000",
+        "0011000000011100110001100",
+        "0001100000011000010011000",
+        "0000110000001000000110000",
+        "0000011000001000001100000",
+        "0000001110001000111000000",
+        "0000000111101011110000000",
+        "0000000010111110000000000",
+        "0000000000011100000000000",
+        "0000000000001000000000000",
+        "0000000000001000000000000"
+    ];
 
-    window.addEventListener('mousemove', (e) => {
-        targetYaw = ((e.clientX / width) - 0.5) * 1.1;
-        targetPitch = ((e.clientY / height) - 0.5) * 0.9;
-    });
+    const rows = sprite.length;
+    const cols = sprite[0].length;
+    const voxels = [];
 
-    // Генерируем 3D-точки на поверхности сферы (меридианы, параллели, радужка, зрачок)
-    const points = [];
-    const latSteps = 26;
-    const lonSteps = 44;
+    // Создаем 3D-блоки (несколько слоев по глубине Z для настоящего объема)
+    const depthLayers = [-0.6, -0.2, 0.2, 0.6];
 
-    for (let i = 0; i <= latSteps; i++) {
-        const theta = (i / latSteps) * Math.PI; // от 0 до PI (от центра зрачка к затылку)
-        for (let j = 0; j < lonSteps; j++) {
-            const phi = (j / lonSteps) * Math.PI * 2;
-            // Ориентируем полюс (theta = 0) прямо на зрителя (+Z)
-            const x = Math.sin(theta) * Math.cos(phi);
-            const y = Math.sin(theta) * Math.sin(phi);
-            const z = Math.cos(theta);
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            if (sprite[r][c] === '1') {
+                const x = c - Math.floor(cols / 2);
+                const y = r - Math.floor(rows / 2);
+                // Делаем центральную ось и зрачок чуть толще по оси Z
+                const isCenterAxis = Math.abs(x) <= 1;
+                const layers = isCenterAxis ? [-0.9, -0.45, 0, 0.45, 0.9] : depthLayers;
 
-            let type = 'sclera'; // Белок глаза
-            if (theta < 0.24) type = 'pupil';       // Зрачок
-            else if (theta < 0.56) type = 'iris';   // Радужка
-            else if (theta < 0.60) type = 'limbus'; // Контур радужки
-
-            points.push({ x, y, z, theta, phi, type });
+                layers.forEach(z => {
+                    voxels.push({ x, y, z, isCenterAxis });
+                });
+            }
         }
     }
 
-    let time = 0;
+    let angleY = 0;
+    let angleX = 0.15;
 
     function render() {
         ctx.clearRect(0, 0, width, height);
-        time += 0.02;
 
-        // Смешиваем автоматическое вращение и слежение за мышью
-        const autoYaw = Math.sin(time * 0.65) * 0.48 + Math.cos(time * 0.28) * 0.18;
-        const autoPitch = Math.cos(time * 0.45) * 0.32;
+        // Постоянное плавное 3D-вращение вокруг вертикальной оси + легкое покачивание
+        angleY += 0.018;
+        const currentX = Math.sin(angleY * 0.5) * 0.22;
 
-        currentYaw += ((autoYaw + targetYaw) - currentYaw) * 0.05;
-        currentPitch += ((autoPitch + targetPitch) - currentPitch) * 0.05;
-
-        const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
-        const cosX = Math.cos(currentPitch), sinX = Math.sin(currentPitch);
+        const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
+        const cosX = Math.cos(currentX), sinX = Math.sin(currentX);
 
         const cx = width / 2;
         const cy = height / 2;
-        const radius = Math.min(width, height) * 0.27;
+        const pixelSize = Math.min(width, height) * 0.024;
 
-        // Внешние голографические кольца вокруг 3D-сферы
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(time * 0.15);
-        ctx.strokeStyle = 'rgba(51, 255, 102, 0.35)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([12, 8]);
-        ctx.beginPath();
-        ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2);
-        ctx.stroke();
+        // Проецируем каждый 3D-воксель
+        const projected = voxels.map(v => {
+            // Поворот вокруг Y
+            const x1 = v.x * cosY + v.z * sinY;
+            const z1 = -v.x * sinY + v.z * cosY;
 
-        ctx.rotate(-time * 0.35);
-        ctx.setLineDash([4, 14]);
-        ctx.beginPath();
-        ctx.arc(0, 0, radius * 1.38, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+            // Поворот вокруг X
+            const y2 = v.y * cosX - z1 * sinX;
+            const z2 = v.y * sinX + z1 * cosX;
 
-        // Проецируем 3D-точки сферы на 2D-экран
-        for (let i = 0; i < points.length; i++) {
-            const p = points[i];
-
-            // Вращение по оси Y (влево-вправо)
-            const x1 = p.x * cosY + p.z * sinY;
-            const z1 = -p.x * sinY + p.z * cosY;
-
-            // Вращение по оси X (вверх-вниз)
-            const y2 = p.y * cosX - z1 * sinX;
-            const z2 = p.y * sinX + z1 * cosX;
-
-            // Отсекаем невидимую заднюю сторону сферы (z2 < -0.15)
-            if (z2 < -0.15) continue;
-
-            // Перспективное искажение для настоящего 3D-объема
-            const fov = 3.2;
+            const fov = 26;
             const scale = fov / (fov - z2);
-            const screenX = cx + x1 * radius * scale;
-            const screenY = cy + y2 * radius * scale;
 
-            const depthAlpha = Math.max(0.1, (z2 + 0.2) / 1.2);
+            return {
+                sx: cx + x1 * pixelSize * scale,
+                sy: cy + y2 * pixelSize * scale,
+                sz: z2,
+                scale: scale,
+                isCenter: v.isCenterAxis
+            };
+        });
 
-            if (p.type === 'pupil') {
-                ctx.fillStyle = `rgba(10, 40, 18, ${depthAlpha * 0.9})`;
-                ctx.beginPath();
-                ctx.arc(screenX, screenY, 3.2 * scale, 0, Math.PI * 2);
-                ctx.fill();
-            } else if (p.type === 'iris') {
-                // Пульсация радужки
-                const pulse = 0.75 + Math.sin(time * 3 + p.phi * 4) * 0.25;
-                ctx.fillStyle = `rgba(51, 255, 102, ${depthAlpha * pulse})`;
-                ctx.beginPath();
-                ctx.arc(screenX, screenY, 2.6 * scale, 0, Math.PI * 2);
-                ctx.fill();
-            } else if (p.type === 'limbus') {
-                ctx.fillStyle = `rgba(180, 255, 200, ${depthAlpha * 0.95})`;
-                ctx.beginPath();
-                ctx.arc(screenX, screenY, 2.2 * scale, 0, Math.PI * 2);
-                ctx.fill();
+        // Сортируем от дальних пикселей к ближним (алгоритм художника для правильного 3D)
+        projected.sort((a, b) => a.sz - b.sz);
+
+        for (let i = 0; i < projected.length; i++) {
+            const p = projected[i];
+            const size = pixelSize * p.scale * 0.92;
+
+            // Передние грани светятся ярче, задние темнее — создается эффект объемной толщины
+            const brightness = Math.max(0.25, Math.min(1, (p.sz + 1.5) / 2.8));
+
+            if (p.isCenter && p.sz > 0.3) {
+                ctx.fillStyle = `rgba(170, 255, 195, ${brightness})`;
             } else {
-                // Голографическая сетка глазного яблока
-                ctx.fillStyle = `rgba(51, 255, 102, ${depthAlpha * 0.35})`;
-                ctx.fillRect(screenX - 1, screenY - 1, 2 * scale, 2 * scale);
+                ctx.fillStyle = `rgba(51, 255, 102, ${brightness * 0.85})`;
             }
+
+            ctx.fillRect(p.sx - size / 2, p.sy - size / 2, size, size);
+
+            // Тонкая темная обводка пикселя, как в спрайтах SS14
+            ctx.strokeStyle = 'rgba(5, 15, 8, 0.65)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(p.sx - size / 2, p.sy - size / 2, size, size);
         }
-
-        // Светящееся ядро зрачка в 3D-центре передней полусферы
-        const pupilX = cx + sinY * cosX * radius * (3.2 / (3.2 - cosY * cosX));
-        const pupilY = cy - sinX * radius * (3.2 / (3.2 - cosY * cosX));
-
-        const grad = ctx.createRadialGradient(pupilX, pupilY, 2, pupilX, pupilY, radius * 0.35);
-        grad.addColorStop(0, 'rgba(0, 10, 2, 0.95)');
-        grad.addColorStop(0.45, 'rgba(51, 255, 102, 0.35)');
-        grad.addColorStop(1, 'rgba(51, 255, 102, 0)');
-
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(pupilX, pupilY, radius * 0.35, 0, Math.PI * 2);
-        ctx.fill();
 
         requestAnimationFrame(render);
     }
@@ -154,7 +133,7 @@ const bootLines = [
     "BIOS DATE 12/31/2564 14:22:09 VER 14.8.8",
     "CPU: DELTA-CORP QUANTUM CORE @ 4.20 THz",
     "CHECKING MEMORY... 65536 MB OK",
-    "INITIALIZING 3D OPTIC SENSOR... [OK]",
+    "INITIALIZING OPTIC SYMBOL... [OK]",
     "CONNECTING TO SECTOR: LUNA FRONTIER [18+]...",
     "DECRYPTING TRANSMISSION PACKET...",
     "WARNING: VHS SIGNAL INTERFERENCE DETECTED",
