@@ -13,115 +13,142 @@ function init3DEye() {
     window.addEventListener('resize', resize);
     resize();
 
-    // Пиксельная матрица символа (25x19) по вашему референсу
-    // 1 - основной контур и вертикальная ось, 2 - детали/зазубрины
-    const sprite = [
-        "0000000000001000000000000",
-        "0000000000001000000000000",
-        "0000000000011100000000000",
-        "0000000010111110100000000",
-        "0000000111101011110000000",
-        "0000001100001000011000000",
-        "0000011000001000001100000",
-        "0000110010001000000110000",
-        "0001100010011100000011000",
-        "0011000000011100110001100",
-        "0001100000011000010011000",
-        "0000110000001000000110000",
-        "0000011000001000001100000",
-        "0000001110001000111000000",
-        "0000000111101011110000000",
-        "0000000010111110000000000",
-        "0000000000011100000000000",
-        "0000000000001000000000000",
-        "0000000000001000000000000"
-    ];
+    // Вспомогательная функция для 3D-проекции точки
+    function project(x, y, z, cosY, sinY, cosX, sinX, cx, cy, scaleBase) {
+        const x1 = x * cosY + z * sinY;
+        const z1 = -x * sinY + z * cosY;
 
-    const rows = sprite.length;
-    const cols = sprite[0].length;
-    const voxels = [];
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = y * sinX + z1 * cosX;
 
-    // Создаем 3D-блоки (несколько слоев по глубине Z для настоящего объема)
-    const depthLayers = [-0.6, -0.2, 0.2, 0.6];
+        const fov = 8.0;
+        const perspective = fov / (fov - z2);
 
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            if (sprite[r][c] === '1') {
-                const x = c - Math.floor(cols / 2);
-                const y = r - Math.floor(rows / 2);
-                // Делаем центральную ось и зрачок чуть толще по оси Z
-                const isCenterAxis = Math.abs(x) <= 1;
-                const layers = isCenterAxis ? [-0.9, -0.45, 0, 0.45, 0.9] : depthLayers;
-
-                layers.forEach(z => {
-                    voxels.push({ x, y, z, isCenterAxis });
-                });
-            }
-        }
+        return {
+            sx: cx + x1 * scaleBase * perspective,
+            sy: cy + y2 * scaleBase * perspective,
+            sz: z2,
+            scale: perspective
+        };
     }
 
+    // Генерируем гладкие точки контура глаза (верхняя и нижняя дуги)
+    const eyeCurves = [];
+    const segments = 90; // Высокая плотность точек для полной гладкости
+
+    // Верхнее и нижнее веко (заостренный миндалевидный контур)
+    const upperLid = [];
+    const lowerLid = [];
+    for (let i = 0; i <= segments; i++) {
+        const t = (i / segments) * 2 - 1; // от -1 до 1
+        const x = t * 2.4;
+        // Плавная остроконечная дуга
+        const arch = Math.pow(1 - Math.abs(t), 0.72) * 1.15;
+        upperLid.push({ x, y: -arch });
+        lowerLid.push({ x, y: arch });
+    }
+    eyeCurves.push({ points: upperLid, width: 3.5, glow: true });
+    eyeCurves.push({ points: lowerLid, width: 3.5, glow: true });
+
+    // Внутренний тонкий контур для объема
+    const innerUpper = upperLid.map(p => ({ x: p.x * 0.88, y: p.y * 0.82 }));
+    const innerLower = lowerLid.map(p => ({ x: p.x * 0.88, y: p.y * 0.82 }));
+    eyeCurves.push({ points: innerUpper, width: 1.2, glow: false });
+    eyeCurves.push({ points: innerLower, width: 1.2, glow: false });
+
+    // Центральная вертикальная ось (проходит сквозь весь символ сверху вниз)
+    const centerAxis = [
+        { x: 0, y: -1.85 },
+        { x: 0, y: 1.85 }
+    ];
+    eyeCurves.push({ points: centerAxis, width: 3.8, glow: true });
+
+    // Веретенообразный вертикальный зрачок в центре
+    const pupilLeft = [];
+    const pupilRight = [];
+    for (let i = 0; i <= 40; i++) {
+        const t = (i / 40) * 2 - 1;
+        const y = t * 0.85;
+        const w = Math.cos(t * (Math.PI / 2)) * 0.24;
+        pupilLeft.push({ x: -w, y });
+        pupilRight.push({ x: w, y });
+    }
+    eyeCurves.push({ points: pupilLeft, width: 3.0, glow: true });
+    eyeCurves.push({ points: pupilRight, width: 3.0, glow: true });
+
+    // Мелкие характерные штрихи внутри (как на референсе)
+    eyeCurves.push({ points: [{ x: -0.95, y: -0.25 }, { x: -0.95, y: 0.05 }], width: 2.5, glow: false });
+    eyeCurves.push({ points: [{ x: 0.85, y: 0.05 }, { x: 1.05, y: 0.05 }, { x: 1.05, y: 0.25 }], width: 2.5, glow: false });
+
     let angleY = 0;
-    let angleX = 0.15;
 
     function render() {
         ctx.clearRect(0, 0, width, height);
 
-        // Постоянное плавное 3D-вращение вокруг вертикальной оси + легкое покачивание
-        angleY += 0.018;
-        const currentX = Math.sin(angleY * 0.5) * 0.22;
+        // Медленное, плавное и гипнотическое вращение
+        angleY += 0.0055;
+        const angleX = Math.sin(angleY * 0.6) * 0.16;
 
         const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
-        const cosX = Math.cos(currentX), sinX = Math.sin(currentX);
+        const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
 
         const cx = width / 2;
         const cy = height / 2;
-        const pixelSize = Math.min(width, height) * 0.024;
+        const scaleBase = Math.min(width, height) * 0.16;
 
-        // Проецируем каждый 3D-воксель
-        const projected = voxels.map(v => {
-            // Поворот вокруг Y
-            const x1 = v.x * cosY + v.z * sinY;
-            const z1 = -v.x * sinY + v.z * cosY;
+        // Слои глубины (передняя и задняя грани 3D-символа)
+        const depthLayers = [-0.22, 0, 0.22];
 
-            // Поворот вокруг X
-            const y2 = v.y * cosX - z1 * sinX;
-            const z2 = v.y * sinX + z1 * cosX;
-
-            const fov = 26;
-            const scale = fov / (fov - z2);
-
-            return {
-                sx: cx + x1 * pixelSize * scale,
-                sy: cy + y2 * pixelSize * scale,
-                sz: z2,
-                scale: scale,
-                isCenter: v.isCenterAxis
-            };
+        // 1. Рисуем соединительные ребра глубины (создает ощущение литого 3D-объекта)
+        ctx.strokeStyle = 'rgba(51, 255, 102, 0.25)';
+        ctx.lineWidth = 1;
+        const keyPoints = [
+            { x: -2.4, y: 0 }, { x: 2.4, y: 0 },
+            { x: 0, y: -1.85 }, { x: 0, y: 1.85 },
+            { x: 0, y: -1.15 }, { x: 0, y: 1.15 }
+        ];
+        keyPoints.forEach(kp => {
+            const pFront = project(kp.x, kp.y, 0.22, cosY, sinY, cosX, sinX, cx, cy, scaleBase);
+            const pBack = project(kp.x, kp.y, -0.22, cosY, sinY, cosX, sinX, cx, cy, scaleBase);
+            ctx.beginPath();
+            ctx.moveTo(pFront.sx, pFront.sy);
+            ctx.lineTo(pBack.sx, pBack.sy);
+            ctx.stroke();
         });
 
-        // Сортируем от дальних пикселей к ближним (алгоритм художника для правильного 3D)
-        projected.sort((a, b) => a.sz - b.sz);
+        // 2. Рисуем гладкие 3D-слои символа
+        depthLayers.forEach((zDepth, layerIdx) => {
+            const isMiddle = layerIdx === 1;
 
-        for (let i = 0; i < projected.length; i++) {
-            const p = projected[i];
-            const size = pixelSize * p.scale * 0.92;
+            eyeCurves.forEach(curve => {
+                ctx.beginPath();
+                curve.points.forEach((pt, idx) => {
+                    const p = project(pt.x, pt.y, zDepth, cosY, sinY, cosX, sinX, cx, cy, scaleBase);
+                    if (idx === 0) ctx.moveTo(p.sx, p.sy);
+                    else ctx.lineTo(p.sx, p.sy);
+                });
 
-            // Передние грани светятся ярче, задние темнее — создается эффект объемной толщины
-            const brightness = Math.max(0.25, Math.min(1, (p.sz + 1.5) / 2.8));
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
 
-            if (p.isCenter && p.sz > 0.3) {
-                ctx.fillStyle = `rgba(170, 255, 195, ${brightness})`;
-            } else {
-                ctx.fillStyle = `rgba(51, 255, 102, ${brightness * 0.85})`;
-            }
+                if (isMiddle) {
+                    ctx.strokeStyle = curve.glow ? 'rgba(140, 255, 175, 0.9)' : 'rgba(51, 255, 102, 0.65)';
+                    ctx.lineWidth = curve.width;
+                    if (curve.glow) {
+                        ctx.shadowColor = 'rgba(51, 255, 102, 0.8)';
+                        ctx.shadowBlur = 12;
+                    }
+                } else {
+                    // Передний и задний объемные контуры
+                    ctx.strokeStyle = 'rgba(51, 255, 102, 0.35)';
+                    ctx.lineWidth = curve.width * 0.7;
+                    ctx.shadowBlur = 0;
+                }
 
-            ctx.fillRect(p.sx - size / 2, p.sy - size / 2, size, size);
-
-            // Тонкая темная обводка пикселя, как в спрайтах SS14
-            ctx.strokeStyle = 'rgba(5, 15, 8, 0.65)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(p.sx - size / 2, p.sy - size / 2, size, size);
-        }
+                ctx.stroke();
+                ctx.shadowBlur = 0; // Сброс тени для производительности
+            });
+        });
 
         requestAnimationFrame(render);
     }
