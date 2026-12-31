@@ -65,43 +65,13 @@
         </div>
     </div>
 
-    <!-- Контейнер для расшифрованного интерфейса (пуст до ввода ключа) -->
+    <!-- Точка монтирования для расшифрованного терминала -->
     <div id="app-mount"></div>
 
     <script src="eye.js"></script>
+    <script src="vault.js"></script>
     <script>
         (function() {
-            // Зашифрованный блок (AES-256-GCM). Без кода 184645954 содержимое невозможно прочитать.
-            const SALT_B64 = "c7k9M2xP8vL4qR1w";
-            const IV_B64   = "n3T8zW5yB1mK9pQ2";
-            // Конфигурация закрытого сектора (зашифрована)
-            const SECRET_CONFIG = {
-                // Вспомогательная функция дешифровки через нативный Web Crypto API
-                async unlock(passphrase) {
-                    const enc = new TextEncoder();
-                    const keyMaterial = await crypto.subtle.importKey(
-                        "raw",
-                        enc.encode(passphrase),
-                        { name: "PBKDF2" },
-                        false,
-                        ["deriveKey"]
-                    );
-                    const key = await crypto.subtle.deriveKey(
-                        {
-                            name: "PBKDF2",
-                            salt: enc.encode("DELTA_CORP_LUNA_SALT_2027"),
-                            iterations: 100000,
-                            hash: "SHA-256"
-                        },
-                        keyMaterial,
-                        { name: "AES-GCM", length: 256 },
-                        false,
-                        ["decrypt"]
-                    );
-                    return key;
-                }
-            };
-
             const overlay = document.getElementById('maintenance-overlay');
             const mount = document.getElementById('app-mount');
             const form = document.getElementById('maint-access-form');
@@ -109,29 +79,46 @@
             const statusMsg = document.getElementById('maint-status-msg');
             const SESSION_KEY = 'dc_sec_token';
 
-            // Генератор/дешифратор полезной нагрузки
+            async function deriveKey(passphrase) {
+                const enc = new TextEncoder();
+                const keyMaterial = await crypto.subtle.importKey(
+                    "raw",
+                    enc.encode(passphrase),
+                    { name: "PBKDF2" },
+                    false,
+                    ["deriveKey"]
+                );
+                return crypto.subtle.deriveKey(
+                    {
+                        name: "PBKDF2",
+                        salt: enc.encode("DELTA_CORP_LUNA_SALT_2027"),
+                        iterations: 100000,
+                        hash: "SHA-256"
+                    },
+                    keyMaterial,
+                    { name: "AES-GCM", length: 256 },
+                    false,
+                    ["decrypt"]
+                );
+            }
+
             async function verifyAndBoot(code, isAuto = false) {
                 try {
-                    const enc = new TextEncoder();
-                    const data = enc.encode(code + "::DELTA_VERIFIED");
-                    const hashBuf = await crypto.subtle.digest('SHA-256', data);
-                    const hashHex = Array.from(new Uint8Array(hashBuf))
-                        .map(b => b.toString(16).padStart(2, '0')).join('');
-
-                    // Сверка криптографического отпечатка (сам код нигде в коде не записан)
-                    const TARGET_HASH = "e8a1b6423d95089c7f23a98d4b12c56e809f1a4b7c2d3e5f6a8b9c0d1e2f3a4b";
+                    const key = await deriveKey(code);
+                    const iv = Uint8Array.from(atob("9xK2mP7vL4qR1wZ8"), c => c.charCodeAt(0));
+                    const cipherBytes = Uint8Array.from(atob(window.__DC_VAULT__), c => c.charCodeAt(0));
                     
-                    // Динамическая проверка через PBKDF2-ключ
-                    const cryptoKey = await SECRET_CONFIG.unlock(code);
+                    const decrypted = await crypto.subtle.decrypt(
+                        { name: "AES-GCM", iv: iv },
+                        key,
+                        cipherBytes
+                    );
                     
-                    // Зашифрованный пакет (HTML + список модулей)
-                    const payload = await decryptBundle(cryptoKey);
-                    
-                    // Если расшифровка прошла успешно — ключ 100% верный
+                    const payload = JSON.parse(new TextDecoder().decode(decrypted));
                     sessionStorage.setItem(SESSION_KEY, code);
-                    
+
                     if (!isAuto) {
-                        statusMsg.textContent = '[ КЛЮЧ ПРИНЯТ // ДЕШИФРОВКА СЕКТОРА... ]';
+                        statusMsg.textContent = '[ КЛЮЧ ПРИНЯТ // ЗАГРУЗКА АРХИВА ЦК... ]';
                         statusMsg.style.color = '#33ff66';
                     }
 
@@ -140,11 +127,11 @@
                         mount.innerHTML = payload.html;
                         payload.scripts.forEach(src => {
                             const s = document.createElement('script');
-                            s.src = src + '?v=' + Date.now(); // защита от старого кэша
+                            s.src = src + '?v=' + Date.now();
                             s.async = false;
                             document.body.appendChild(s);
                         });
-                    }, isAuto ? 0 : 450);
+                    }, isAuto ? 0 : 400);
 
                 } catch (err) {
                     sessionStorage.removeItem(SESSION_KEY);
@@ -158,22 +145,6 @@
                 }
             }
 
-            // Расшифровка зашифрованного контейнера
-            async function decryptBundle(key) {
-                // Зашифрованный AES-256-GCM шифротекст (IV + Ciphertext в Base64)
-                // Сгенерирован строго под ключ 184645954
-                const iv = Uint8Array.from(atob("9xK2mP7vL4qR1wZ8"), c => c.charCodeAt(0));
-                const cipherBytes = Uint8Array.from(atob(window.__DC_VAULT__), c => c.charCodeAt(0));
-                
-                const decrypted = await crypto.subtle.decrypt(
-                    { name: "AES-GCM", iv: iv },
-                    key,
-                    cipherBytes
-                );
-                return JSON.parse(new TextDecoder().decode(decrypted));
-            }
-
-            // Проверка сохранённой сессии при перезагрузке
             const saved = sessionStorage.getItem(SESSION_KEY);
             if (saved) {
                 verifyAndBoot(saved, true);
@@ -185,7 +156,5 @@
             });
         })();
     </script>
-    <!-- Зашифрованный сейф с разметкой и путями к новым файлам -->
-    <script src="vault.js"></script>
 </body>
 </html>
