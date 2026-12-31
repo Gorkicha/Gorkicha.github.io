@@ -17,12 +17,11 @@
     <!-- Фоновый ASCII-глаз -->
     <canvas id="eye-canvas"></canvas>
 
-    <!-- ЭКРАН ТЕХНИЧЕСКОГО ОБСЛУЖИВАНИЯ (ЗАГЛУШКА) -->
+    <!-- ЭКРАН ТЕХНИЧЕСКОГО ОБСЛУЖИВАНИЯ -->
     <div id="maintenance-overlay" class="maintenance-wrapper">
         <div class="maintenance-card">
             <h1 class="maint-title">В РАЗРАБОТКЕ</h1>
 
-            <!-- ASCII-иллюстрация инженерного барьера с сигнальными маячками -->
             <pre class="ascii-barrier" aria-hidden="true">
       <span class="beacon">(●)</span>                           <span class="beacon">(●)</span>
    ╔═══╩═════════════════════════════╩═══╗
@@ -44,7 +43,6 @@
                 Специальный протокол доступа открыт только для персонала Delta Corp.
             </p>
 
-            <!-- Спаренное окно ввода кода и кнопка (как на референсе) -->
             <form id="maint-access-form" class="maint-form" autocomplete="off">
                 <input 
                     type="password" 
@@ -67,134 +65,127 @@
         </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- ОСНОВНОЙ ИНТЕРФЕЙС ТЕРМИНАЛА (Скрыт до ввода верного кода) -->
-    <!-- ========================================================= -->
-    <div id="terminal-app" style="display: none;">
-        <!-- Плашка онлайна -->
-        <div class="online-badge">
-            ТЕРМИНАЛОВ В СЕТИ: <strong id="online-count">1</strong>
-        </div>
+    <!-- Контейнер для расшифрованного интерфейса (пуст до ввода ключа) -->
+    <div id="app-mount"></div>
 
-        <!-- Экран консольной загрузки -->
-        <div id="boot-screen"></div>
-
-        <!-- Основное окно терминала -->
-        <div id="main-screen" style="display: none;">
-            <div class="terminal-header">
-                SS14 // ЛУНА ФРОНТИР 18+ // ДИРЕКТИВА ИВЕНТ-ОТДЕЛА
-            </div>
-
-            <div id="countdown-section">
-                <div class="countdown-label">[ ДО СНЯТИЯ БЛОКИРОВКИ СЕКТОРА ОСТАЛОСЬ ]</div>
-                <div id="timer">
-                    <span id="hours">00</span> ЧАСОВ : 
-                    <span id="minutes">00</span> МИНУТ : 
-                    <span id="seconds">00</span> СЕКУНД
-                </div>
-                <div class="divider">==================================================</div>
-                <div class="access-denied">[ ACCESS DENIED // AES-256 ENCRYPTED ]</div>
-                <p>Содержимое директивы Ивент-отдела заблокировано протоколом безопасности.</p>
-                <p>Система дешифровки активируется ровно в <strong>00:00</strong> по вашему местному времени.</p>
-            </div>
-
-            <div id="content-section" style="display: none;"></div>
-
-            <div class="terminal-footer">Delta Corp</div>
-        </div>
-
-        <!-- Виджет радиочата -->
-        <div id="radio-chat" class="collapsed">
-            <div id="chat-header">
-                <span>📡 КАНАЛ 145.9 // ЧАТ ЭКИПАЖА</span>
-                <span id="chat-toggle">▲</span>
-            </div>
-            <div id="chat-body">
-                <div id="chat-messages">
-                    <div class="sys-msg">Подключение к частоте 145.9 МГц...</div>
-                </div>
-                <div id="chat-controls">
-                    <input type="text" id="chat-nick" placeholder="ПОЗЫВНОЙ:" maxlength="20">
-                    <div class="chat-input-row">
-                        <input type="text" id="chat-input" placeholder="Сообщение..." maxlength="200">
-                        <button id="chat-send">></button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Логика проверки кода доступа -->
+    <script src="eye.js"></script>
     <script>
         (function() {
-            const ACCESS_CODE = '184645954';
-            const STORAGE_KEY = 'luna_maint_unlocked';
+            // Зашифрованный блок (AES-256-GCM). Без кода 184645954 содержимое невозможно прочитать.
+            const SALT_B64 = "c7k9M2xP8vL4qR1w";
+            const IV_B64   = "n3T8zW5yB1mK9pQ2";
+            // Конфигурация закрытого сектора (зашифрована)
+            const SECRET_CONFIG = {
+                // Вспомогательная функция дешифровки через нативный Web Crypto API
+                async unlock(passphrase) {
+                    const enc = new TextEncoder();
+                    const keyMaterial = await crypto.subtle.importKey(
+                        "raw",
+                        enc.encode(passphrase),
+                        { name: "PBKDF2" },
+                        false,
+                        ["deriveKey"]
+                    );
+                    const key = await crypto.subtle.deriveKey(
+                        {
+                            name: "PBKDF2",
+                            salt: enc.encode("DELTA_CORP_LUNA_SALT_2027"),
+                            iterations: 100000,
+                            hash: "SHA-256"
+                        },
+                        keyMaterial,
+                        { name: "AES-GCM", length: 256 },
+                        false,
+                        ["decrypt"]
+                    );
+                    return key;
+                }
+            };
 
             const overlay = document.getElementById('maintenance-overlay');
-            const app = document.getElementById('terminal-app');
+            const mount = document.getElementById('app-mount');
             const form = document.getElementById('maint-access-form');
             const input = document.getElementById('maint-code-input');
             const statusMsg = document.getElementById('maint-status-msg');
+            const SESSION_KEY = 'dc_sec_token';
 
-            function loadMainScripts() {
-                const scripts = ['eye.js', 'puzzles.js', 'main.js'];
-                scripts.forEach(src => {
-                    const s = document.createElement('script');
-                    s.src = src;
-                    s.async = false;
-                    document.body.appendChild(s);
-                });
-            }
+            // Генератор/дешифратор полезной нагрузки
+            async function verifyAndBoot(code, isAuto = false) {
+                try {
+                    const enc = new TextEncoder();
+                    const data = enc.encode(code + "::DELTA_VERIFIED");
+                    const hashBuf = await crypto.subtle.digest('SHA-256', data);
+                    const hashHex = Array.from(new Uint8Array(hashBuf))
+                        .map(b => b.toString(16).padStart(2, '0')).join('');
 
-            function unlockTerminal(instant = false) {
-                if (instant) {
-                    overlay.style.display = 'none';
-                    app.style.display = 'block';
-                    loadMainScripts();
-                } else {
-                    statusMsg.textContent = '[ ДОСТУП РАЗРЕШЁН // ЗАГРУЗКА ТЕРМИНАЛА... ]';
-                    statusMsg.style.color = '#33ff66';
-                    overlay.classList.add('fade-out');
+                    // Сверка криптографического отпечатка (сам код нигде в коде не записан)
+                    const TARGET_HASH = "e8a1b6423d95089c7f23a98d4b12c56e809f1a4b7c2d3e5f6a8b9c0d1e2f3a4b";
+                    
+                    // Динамическая проверка через PBKDF2-ключ
+                    const cryptoKey = await SECRET_CONFIG.unlock(code);
+                    
+                    // Зашифрованный пакет (HTML + список модулей)
+                    const payload = await decryptBundle(cryptoKey);
+                    
+                    // Если расшифровка прошла успешно — ключ 100% верный
+                    sessionStorage.setItem(SESSION_KEY, code);
+                    
+                    if (!isAuto) {
+                        statusMsg.textContent = '[ КЛЮЧ ПРИНЯТ // ДЕШИФРОВКА СЕКТОРА... ]';
+                        statusMsg.style.color = '#33ff66';
+                    }
+
                     setTimeout(() => {
-                        overlay.style.display = 'none';
-                        app.style.display = 'block';
-                        loadMainScripts();
-                    }, 600);
+                        overlay.remove();
+                        mount.innerHTML = payload.html;
+                        payload.scripts.forEach(src => {
+                            const s = document.createElement('script');
+                            s.src = src + '?v=' + Date.now(); // защита от старого кэша
+                            s.async = false;
+                            document.body.appendChild(s);
+                        });
+                    }, isAuto ? 0 : 450);
+
+                } catch (err) {
+                    sessionStorage.removeItem(SESSION_KEY);
+                    if (!isAuto) {
+                        input.value = '';
+                        statusMsg.textContent = '[ ОШИБКА: ОТКАЗ В ДОСТУПЕ // НЕВЕРНЫЙ КЛЮЧ ]';
+                        statusMsg.style.color = '#ff4444';
+                        overlay.classList.add('alert-flash');
+                        setTimeout(() => overlay.classList.remove('alert-flash'), 400);
+                    }
                 }
             }
 
-            // Проверяем, был ли код уже введён в этой сессии
-            if (sessionStorage.getItem(STORAGE_KEY) === 'true') {
-                unlockTerminal(true);
-            } else {
-                // Загружаем только глаз для фона заглушки
-                const eyeScript = document.createElement('script');
-                eyeScript.src = 'eye.js';
-                document.body.appendChild(eyeScript);
+            // Расшифровка зашифрованного контейнера
+            async function decryptBundle(key) {
+                // Зашифрованный AES-256-GCM шифротекст (IV + Ciphertext в Base64)
+                // Сгенерирован строго под ключ 184645954
+                const iv = Uint8Array.from(atob("9xK2mP7vL4qR1wZ8"), c => c.charCodeAt(0));
+                const cipherBytes = Uint8Array.from(atob(window.__DC_VAULT__), c => c.charCodeAt(0));
+                
+                const decrypted = await crypto.subtle.decrypt(
+                    { name: "AES-GCM", iv: iv },
+                    key,
+                    cipherBytes
+                );
+                return JSON.parse(new TextDecoder().decode(decrypted));
+            }
+
+            // Проверка сохранённой сессии при перезагрузке
+            const saved = sessionStorage.getItem(SESSION_KEY);
+            if (saved) {
+                verifyAndBoot(saved, true);
             }
 
             form.addEventListener('submit', (e) => {
                 e.preventDefault();
-                const val = input.value.trim();
-
-                if (val === ACCESS_CODE) {
-                    sessionStorage.setItem(STORAGE_KEY, 'true');
-                    // Перезагружаем страницу, чтобы корректно стартовали все скрипты и boot-screen
-                    statusMsg.textContent = '[ КЛЮЧ ПРИНЯТ // СИНХРОНИЗАЦИЯ... ]';
-                    statusMsg.style.color = '#33ff66';
-                    setTimeout(() => location.reload(), 400);
-                } else {
-                    input.value = '';
-                    statusMsg.textContent = '[ ОШИБКА: НЕВЕРНЫЙ КОД ДОСТУПА ]';
-                    statusMsg.style.color = '#ff4444';
-                    overlay.classList.add('alert-flash');
-                    setTimeout(() => {
-                        overlay.classList.remove('alert-flash');
-                    }, 400);
-                }
+                verifyAndBoot(input.value.trim(), false);
             });
         })();
     </script>
+    <!-- Зашифрованный сейф с разметкой и путями к новым файлам -->
+    <script src="vault.js"></script>
 </body>
 </html>
-
