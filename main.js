@@ -1,8 +1,7 @@
-const DB_URL = "https://site-luna-default-rtdb.europe-west1.firebasedatabase.app";
+const DB_URL = "https://firebasedatabase.app";
 
 function initOnlineCounter() {
     const countEl = document.getElementById('online-count');
-    // Уникальный ID текущей вкладки игрока
     const sessionId = "user_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now();
     const userEndpoint = DB_URL + "/online/" + sessionId + ".json";
     const allEndpoint = DB_URL + "/online.json";
@@ -10,14 +9,12 @@ function initOnlineCounter() {
     async function syncPresence() {
         try {
             const now = Date.now();
-            // 1. Отмечаем, что текущий игрок онлайн прямо сейчас
             await fetch(userEndpoint, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(now)
             });
 
-            // 2. Получаем всех активных игроков из Firebase
             const res = await fetch(allEndpoint);
             const data = await res.json();
 
@@ -31,7 +28,6 @@ function initOnlineCounter() {
                 if (now - lastSeen < 25000) {
                     activeCount++;
                 } else {
-                    // Подчищаем старые зависшие сессии
                     fetch(DB_URL + "/online/" + id + ".json", { method: "DELETE" }).catch(() => {});
                 }
             }
@@ -42,7 +38,6 @@ function initOnlineCounter() {
         }
     }
 
-    // Удаляем игрока сразу при закрытии страницы
     window.addEventListener("beforeunload", () => {
         fetch(userEndpoint, { method: "DELETE", keepalive: true }).catch(() => {});
     });
@@ -56,16 +51,31 @@ function startCountdown() {
     const targetLocalMidnight = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
     const timerWrapper = document.getElementById("countdown-wrapper");
     let launched = false;
+    let timerInterval = null;
+
+    function triggerUnlock() {
+        if (launched) return;
+        launched = true;
+        if (timerInterval) clearInterval(timerInterval);
+        timerWrapper.innerHTML =
+            '<div class="timer-finished">[ 00:00 // АКТИВИРОВАН ПРОТОКОЛ ДЕШИФРОВКИ ]</div>';
+        launchRandomMinigame(targetLocalMidnight);
+    }
+
+    // Скрытый код пропуска таймера без интерфейса: 19365
+    let secretBuffer = "";
+    document.addEventListener("keydown", (e) => {
+        if (launched) return;
+        secretBuffer = (secretBuffer + e.key).slice(-5);
+        if (secretBuffer === "19365") {
+            triggerUnlock();
+        }
+    });
 
     function updateTimer() {
         const diff = targetLocalMidnight - Date.now();
         if (diff <= 0) {
-            if (!launched) {
-                launched = true;
-                timerWrapper.innerHTML =
-                    '<div class="timer-finished">[ 00:00 // АКТИВИРОВАН ПРОТОКОЛ ДЕШИФРОВКИ ]</div>';
-                launchRandomMinigame(targetLocalMidnight);
-            }
+            triggerUnlock();
             return;
         }
         const h = Math.floor(diff / (1000 * 60 * 60));
@@ -77,7 +87,7 @@ function startCountdown() {
     }
 
     updateTimer();
-    setInterval(updateTimer, 1000);
+    timerInterval = setInterval(updateTimer, 1000);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
