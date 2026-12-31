@@ -3,28 +3,61 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Луна Фронтир 18+ | Delta Corp</title>
+    <title>Луна Фронтир 18+ | Зашифрованная передача</title>
     <link rel="stylesheet" href="style.css">
-    <script src="https://cloudflare.com"></script>
 </head>
 <body>
 
     <div class="crt-overlay"></div>
     <div class="vhs-scanline"></div>
 
+    <!-- Реалистичный ASCII-глаз, следящий за курсором -->
     <div id="eye-canvas-container"></div>
 
+    <!-- Экран 1: Консольная загрузка -->
     <div id="boot-screen">
         <div id="console-output"></div><span class="cursor"></span>
     </div>
 
+    <!-- Экран 2: Таймер и зашифрованный контейнер -->
     <div id="main-screen">
-        <div class="server-badge">SS14 // СЕКТОР: ЛУНА ФРОНТИР 18+</div>
-        <h1>С праздником, экипаж!</h1>
-        <p class="greeting-text">
-            Внимание всем отсекам станции. Центральное командование передает поздравления личному составу. 
-            Пусть сингулярность не срывается, в медбее всегда хватает крио-раствора, а смены проходят ярко и без лишних жертв!
-        </p>
+        <div class="server-badge">SS14 // ЛУНА ФРОНТИР 18+ // ДИРЕКТИВА ИВЕНТ-ОТДЕЛА</div>
+        
+        <div class="terminal-window">
+            <!-- Блок 1: Таймер до 00:00 по местному времени -->
+            <div id="countdown-wrapper" class="countdown-section">
+                <div class="section-header">[ ДО РАЗБЛОКИРОВКИ ДИРЕКТИВЫ ОСТАЛОСЬ ]</div>
+                <div id="countdown-timer" class="timer-grid">
+                    <div class="timer-box">
+                        <span id="hours" class="timer-num">00</span>
+                        <span class="timer-label">ЧАСОВ</span>
+                    </div>
+                    <div class="timer-sep">:</div>
+                    <div class="timer-box">
+                        <span id="minutes" class="timer-num">00</span>
+                        <span id="minutes-label" class="timer-label">МИНУТ</span>
+                    </div>
+                    <div class="timer-sep">:</div>
+                    <div class="timer-box">
+                        <span id="seconds" class="timer-num">00</span>
+                        <span class="timer-label">СЕКУНД</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="divider">==================================================</div>
+
+            <!-- Блок 2: Заблокированный / расшифрованный контент -->
+            <div id="payload-container" class="greeting-section">
+                <div class="locked-box">
+                    <div class="lock-icon">[ ACCESS DENIED // AES-256 ENCRYPTED ]</div>
+                    <p class="lock-desc">
+                        Содержимое директивы Ивент-отдела заблокировано криптографическим ключом.<br>
+                        Автоматическая расшифровка произойдет ровно в <strong>00:00</strong> по вашему местному времени.
+                    </p>
+                </div>
+            </div>
+        </div>
     </div>
 
     <footer>Delta Corp</footer>
