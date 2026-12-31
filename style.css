@@ -461,3 +461,18 @@ footer {
         font-size: 1.4rem;
     }
 }
+/* Аварийный глитч терминала при двух ошибках */
+.terminal-glitch {
+    animation: glitchShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    border-color: #ffaa00 !important;
+    box-shadow: 0 0 35px rgba(255, 170, 0, 0.65), inset 0 0 20px rgba(255, 50, 50, 0.3) !important;
+    filter: hue-rotate(45deg) contrast(1.4);
+}
+
+@keyframes glitchShake {
+    0%, 100% { transform: translate(0, 0) skew(0deg); }
+    20% { transform: translate(-6px, 2px) skew(-2deg); }
+    40% { transform: translate(6px, -2px) skew(2deg); }
+    60% { transform: translate(-4px, -1px) skew(-1deg); }
+    80% { transform: translate(4px, 1px) skew(1deg); }
+}
