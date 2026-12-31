@@ -61,6 +61,26 @@
     </div>
 
     <footer>Delta Corp</footer>
+    <!-- Общий чат экипажа (Радиоканал 145.9) -->
+    <div id="radio-chat" class="chat-widget">
+        <div class="chat-header" id="chat-toggle">
+            <span>📡 КАНАЛ 145.9 // ЧАТ ЭКИПАЖА</span>
+            <span id="chat-arrow">▲</span>
+        </div>
+        <div class="chat-body" id="chat-body">
+            <div class="chat-nick-row">
+                <span>ПОЗЫВНОЙ:</span>
+                <input type="text" id="chat-nick" maxlength="16" placeholder="Ваш ник...">
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="chat-sys">Подключение к частоте 145.9 МГц...</div>
+            </div>
+            <form class="chat-form" id="chat-form">
+                <input type="text" id="chat-input" maxlength="140" placeholder="Передать в эфир..." autocomplete="off">
+                <button type="submit">></button>
+            </form>
+        </div>
+    </div>
 
     <script src="eye.js"></script>
     <script src="puzzles.js"></script>
