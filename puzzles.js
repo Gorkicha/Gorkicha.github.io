@@ -26,20 +26,46 @@ function showDecryptedGreeting(targetTimestamp) {
     document.getElementById("countdown-wrapper").innerHTML =
         '<div class="timer-finished">[ ДОСТУП РАЗРЕШЕН // С НОВЫМ 2027 ГОДОМ! ]</div>';
 
-    document.getElementById("payload-container").innerHTML =
-        '<div class="unlocked-reveal">' +
-        '<h1>' + parts[0] + '</h1>' +
-        '<p class="greeting-text">' + parts[1] + '</p>' +
-        '<div class="signature">' + parts[2] + '</div>' +
-        '</div>';
+    const payload = document.getElementById("payload-container");
+    payload.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'unlocked-reveal';
+
+    const h1 = document.createElement('h1');
+    h1.textContent = parts[0];
+
+    const p = document.createElement('p');
+    p.className = 'greeting-text';
+    p.textContent = parts[1];
+
+    const sign = document.createElement('div');
+    sign.className = 'signature';
+    sign.textContent = parts[2];
+
+    wrap.appendChild(h1);
+    wrap.appendChild(p);
+    wrap.appendChild(sign);
+    payload.appendChild(wrap);
 }
 
-function triggerErrorFlash(statusEl, text) {
+// Обработка ошибок: 1-я ошибка = тревога, 2-я ошибка = глитч и автопропуск этапа
+function handleMistake(statusEl, errText, errorsCount, onBypass) {
     const win = document.querySelector('.terminal-window');
-    win.classList.add('alert-flash');
-    statusEl.className = 'game-status error';
-    statusEl.textContent = text;
-    setTimeout(() => win.classList.remove('alert-flash'), 600);
+    if (errorsCount >= 2) {
+        win.classList.add('terminal-glitch');
+        statusEl.className = 'game-status error';
+        statusEl.textContent = 'ERR_0x8F: КРИТИЧЕСКИЙ СБОЙ ЗАЩИТЫ! АВАРИЙНЫЙ ПРОПУСК...';
+        setTimeout(() => {
+            win.classList.remove('terminal-glitch');
+            onBypass();
+        }, 1100);
+    } else {
+        win.classList.add('alert-flash');
+        statusEl.className = 'game-status error';
+        statusEl.textContent = errText + ' (ОШИБОК: 1/2)';
+        setTimeout(() => win.classList.remove('alert-flash'), 600);
+    }
 }
 
 function launchRandomMinigame(targetTimestamp) {
@@ -52,6 +78,8 @@ function launchRandomMinigame(targetTimestamp) {
 
 function startProtocolGame(container, targetTimestamp) {
     function renderStep1() {
+        let errs = 0;
+        let locked = false;
         const wires = [
             { name: "ПРОВОД-01 [СИНИЙ]", color: "#3b82f6", ok: false },
             { name: "ПРОВОД-02 [КРАСНЫЙ]", color: "#ef4444", ok: false },
@@ -71,12 +99,16 @@ function startProtocolGame(container, targetTimestamp) {
             row.className = 'wire-row';
             row.innerHTML = '<span>' + w.name + '</span><div class="wire-line" style="background:' + w.color + '"></div><span>[РЕЗАТЬ]</span>';
             row.onclick = () => {
+                if (locked) return;
                 if (w.ok) {
+                    locked = true;
                     status.className = 'game-status';
                     status.textContent = "ШЛЮЗ ОТКРЫТ. ПЕРЕХОД К ЭТАПУ 2...";
                     setTimeout(renderStep2, 700);
                 } else {
-                    triggerErrorFlash(status, "ОШИБКА! УДАР ТОКОМ ОТ ШЛЮЗА.");
+                    errs++;
+                    if (errs >= 2) locked = true;
+                    handleMistake(status, "ОШИБКА! УДАР ТОКОМ ОТ ШЛЮЗА.", errs, renderStep2);
                 }
             };
             list.appendChild(row);
@@ -84,7 +116,7 @@ function startProtocolGame(container, targetTimestamp) {
     }
 
     function renderStep2() {
-        let f = 1, l = 1, a = 1;
+        let f = 1, l = 1, a = 1, errs = 0, locked = false;
         container.innerHTML =
             '<div class="game-box">' +
             '<div class="game-title">[ ПРОТОКОЛ ВЗЛОМА // ЭТАП 2 ИЗ 3: СИНГУЛЯРНОСТЬ ]</div>' +
@@ -97,21 +129,26 @@ function startProtocolGame(container, targetTimestamp) {
             '<div id="game-status" class="game-status">Ожидание конфигурации...</div></div>';
 
         const status = document.getElementById('game-status');
-        document.getElementById('b-f').onclick = (e) => { f = (f + 1) % 4; e.target.textContent = "ПОЛЕ: " + f; };
-        document.getElementById('b-l').onclick = (e) => { l = (l + 1) % 4; e.target.textContent = "КОНТУР: " + l; };
-        document.getElementById('b-a').onclick = (e) => { a = (a + 1) % 4; e.target.textContent = "УСКОРИТЕЛЬ: " + a; };
+        document.getElementById('b-f').onclick = (e) => { if (!locked) { f = (f + 1) % 4; e.target.textContent = "ПОЛЕ: " + f; } };
+        document.getElementById('b-l').onclick = (e) => { if (!locked) { l = (l + 1) % 4; e.target.textContent = "КОНТУР: " + l; } };
+        document.getElementById('b-a').onclick = (e) => { if (!locked) { a = (a + 1) % 4; e.target.textContent = "УСКОРИТЕЛЬ: " + a; } };
         document.getElementById('b-ok').onclick = () => {
+            if (locked) return;
             if (f === 3 && l === 2 && a === 0) {
+                locked = true;
                 status.className = 'game-status';
                 status.textContent = "КОНТУР СТАБИЛЕН. ПЕРЕХОД К ЭТАПУ 3...";
                 setTimeout(renderStep3, 700);
             } else {
-                triggerErrorFlash(status, "ПЕРЕГРУЗКА! ПРОВЕРЬТЕ ЗНАЧЕНИЯ (3 / 2 / 0).");
+                errs++;
+                if (errs >= 2) locked = true;
+                handleMistake(status, "ПЕРЕГРУЗКА! ПРОВЕРЬТЕ ЗНАЧЕНИЯ (3 / 2 / 0).", errs, renderStep3);
             }
         };
     }
 
     function renderStep3() {
+        let errs = 0, locked = false;
         container.innerHTML =
             '<div class="game-box">' +
             '<div class="game-title">[ ПРОТОКОЛ ВЗЛОМА // ЭТАП 3 ИЗ 3: КАНАЛ ЦК ]</div>' +
@@ -126,55 +163,59 @@ function startProtocolGame(container, targetTimestamp) {
         const status = document.getElementById('game-status');
         sld.oninput = () => { val.textContent = (sld.value / 10).toFixed(1); };
         document.getElementById('b-sync').onclick = () => {
+            if (locked) return;
             if (Number(sld.value) === 1459) {
+                locked = true;
                 status.className = 'game-status';
                 status.textContent = "СИГНАЛ ЗАХВАЧЕН! РАСШИФРОВКА...";
                 setTimeout(() => showDecryptedGreeting(targetTimestamp), 700);
             } else {
-                triggerErrorFlash(status, "ПОМЕХИ! ВЫСТАВИТЕ РОВНО 145.9 МГц.");
+                errs++;
+                if (errs >= 2) locked = true;
+                handleMistake(status, "ПОМЕХИ! ВЫСТАВИТЕ РОВНО 145.9 МГц.", errs, () => showDecryptedGreeting(targetTimestamp));
             }
         };
     }
-    renderStep1();
+renderStep1();
 }
-
 function startAnomalyGame(container, targetTimestamp) {
-    const targetSeq = ["ГАММА", "ДЕЛЬТА", "ОМЕГА"];
-    let userSeq = [];
-
-    container.innerHTML =
-        '<div class="game-box">' +
-        '<div class="game-title">[ СКАНЕР АНОМАЛИИ // ДЕШИФРОВКА ЧАСТИЦ ]</div>' +
-        '<div class="game-hint"><b>АНОМАЛИЯ:</b> Тип: <b>Блюспейс</b> | Импульс: <b>Пульсирующий</b> | Спектр: <b>Изумрудный</b>. Введите 3 частицы по таблице:</div>' +
-        '<table class="anom-table"><tr><th>ПАРАМЕТР</th><th>ЧАСТИЦА</th></tr>' +
-        '<tr><td>Тип: Блюспейс</td><td><b>ГАММА</b></td></tr>' +
-        '<tr><td>Импульс: Пульсирующий</td><td><b>ДЕЛЬТА</b></td></tr>' +
-        '<tr><td>Спектр: Изумрудный</td><td><b>ОМЕГА</b></td></tr></table>' +
-        '<div class="selected-seq" id="seq-disp">ВЫБРАНО: [ — / — / — ]</div>' +
-        '<div class="btn-grid" id="p-btns">' +
-        '<button class="term-btn" data-p="АЛЬФА">АЛЬФА</button>' +
-        '<button class="term-btn" data-p="БЕТА">БЕТА</button>' +
-        '<button class="term-btn" data-p="ГАММА">ГАММА</button>' +
-        '<button class="term-btn" data-p="ДЕЛЬТА">ДЕЛЬТА</button>' +
-        '<button class="term-btn" data-p="ОМЕГА">ОМЕГА</button></div>' +
-        '<div id="game-status" class="game-status">Ожидание ввода...</div></div>';
-
-    const disp = document.getElementById('seq-disp');
-    const status = document.getElementById('game-status');
-
-document.querySelectorAll('#p-btns .term-btn').forEach(btn => {
+const targetSeq = ["ГАММА", "ДЕЛЬТА", "ОМЕГА"];
+let userSeq = [], errs = 0, locked = false;
+container.innerHTML =
+'' +
+'[ СКАНЕР АНОМАЛИИ // ДЕШИФРОВКА ЧАСТИЦ ]' +
+'АНОМАЛИЯ: Тип: Блюспейс | Импульс: Пульсирующий | Спектр: Изумрудный. Введите 3 частицы по таблице:' +
+'ПАРАМЕТРЧАСТИЦА' +
+'Тип: БлюспейсГАММА' +
+'Импульс: ПульсирующийДЕЛЬТА' +
+'Спектр: ИзумрудныйОМЕГА' +
+'ВЫБРАНО: [ — / — / — ]' +
+'' +
+'АЛЬФА' +
+'БЕТА' +
+'ГАММА' +
+'ДЕЛЬТА' +
+'ОМЕГА' +
+'Ожидание ввода...';
+const disp = document.getElementById('seq-disp');
+const status = document.getElementById('game-status');
+    document.querySelectorAll('#p-btns .term-btn').forEach(btn => {
 btn.onclick = () => {
+if (locked) return;
 userSeq.push(btn.dataset.p);
 disp.textContent = 'ВЫБРАНО: [ ' + (userSeq[0] || '—') + ' / ' + (userSeq[1] || '—') + ' / ' + (userSeq[2] || '—') + ' ]';
 if (userSeq.length === 3) {
 if (userSeq.join(',') === targetSeq.join(',')) {
+locked = true;
 status.className = 'game-status';
 status.textContent = "АНОМАЛИЯ СТАБИЛИЗИРОВАНА! ОТКРЫТИЕ...";
 setTimeout(() => showDecryptedGreeting(targetTimestamp), 700);
 } else {
-triggerErrorFlash(status, "ОШИБКА СТАБИЛИЗАЦИИ! СБРОС...");
+errs++;
+if (errs >= 2) locked = true;
+handleMistake(status, "ОШИБКА СТАБИЛИЗАЦИИ! СБРОС...", errs, () => showDecryptedGreeting(targetTimestamp));
 userSeq = [];
-setTimeout(() => { disp.textContent = 'ВЫБРАНО: [ — / — / — ]'; }, 600);
+setTimeout(() => { if (!locked) disp.textContent = 'ВЫБРАНО: [ — / — / — ]'; }, 600);
 }
 }
 };
@@ -186,66 +227,56 @@ const questions = [
 { q: "2/3: Какой препарат в медбее чаще всего спасает от удушья и повреждений?", opts: ["Космическая кола", "Дексалин Плюс", "Спирт"], ans: 1 },
 { q: "3/3: Кто следит за порядком на станции и вечно гоняется за клоуном?", opts: ["Карго", "Служба Безопасности", "Ботаники"], ans: 1 }
 ];
-let idx = 0;
-  function startUplinkGame(container, targetTimestamp) {
-    const questions = [
-        { q: "1/3: Главный инструмент любого уважающего себя ассистента на станции?", opts: ["Тулбокс", "Шприцемёт", "Книга законов"], ans: 0 },
-        { q: "2/3: Какой препарат в медбее чаще всего спасает от удушья и повреждений?", opts: ["Космическая кола", "Дексалин Плюс", "Спирт"], ans: 1 },
-        { q: "3/3: Кто следит за порядком на станции и вечно гоняется за клоуном?", opts: ["Карго", "Служба Безопасности", "Ботаники"], ans: 1 }
-    ];
-    let idx = 0;
-
-    function renderQ() {
-        const item = questions[idx];
-        container.innerHTML = '';
-
-        const box = document.createElement('div');
-        box.className = 'game-box';
-
-        const title = document.createElement('div');
-        title.className = 'game-title';
-        title.textContent = '[ ПЕРЕХВАТ АПЛИНКА // ПРОВЕРКА ЭКИПАЖА ]';
-
-        const hint = document.createElement('div');
-        hint.className = 'game-hint';
-        hint.textContent = item.q;
-
-        const optsEl = document.createElement('div');
-        optsEl.className = 'btn-grid';
-
-        const status = document.createElement('div');
-        status.className = 'game-status';
-        status.textContent = 'Выберите правильный вариант...';
-
-        item.opts.forEach((opt, i) => {
-            const btn = document.createElement('button');
-            btn.className = 'term-btn';
-            btn.textContent = opt;
-            btn.onclick = () => {
-                if (i === item.ans) {
-                    idx++;
-                    if (idx < questions.length) {
-                        status.className = 'game-status';
-                        status.textContent = 'ВЕРНО. СЛЕДУЮЩИЙ ВОПРОС...';
-                        setTimeout(renderQ, 500);
-                    } else {
-                        status.className = 'game-status';
-                        status.textContent = 'ДОПУСК ПОДТВЕРЖДЕН! РАСШИФРОВКА...';
-                        setTimeout(() => showDecryptedGreeting(targetTimestamp), 700);
-                    }
-                } else {
-                    triggerErrorFlash(status, 'ДОСТУП ОТКЛОНЕН! НЕВЕРНЫЙ ОТВЕТ.');
-                }
-            };
-            optsEl.appendChild(btn);
-        });
-
-        box.appendChild(title);
-        box.appendChild(hint);
-        box.appendChild(optsEl);
-        box.appendChild(status);
-        container.appendChild(box);
-    }
-
-    renderQ();
+let idx = 0, errs = 0, locked = false;
+function renderQ() {
+const item = questions[idx];
+container.innerHTML = '';
+const box = document.createElement('div');
+box.className = 'game-box';
+const title = document.createElement('div');
+title.className = 'game-title';
+title.textContent = '[ ПЕРЕХВАТ АПЛИНКА // ПРОВЕРКА ЭКИПАЖА ]';
+const hint = document.createElement('div');
+hint.className = 'game-hint';
+hint.textContent = item.q;
+const optsEl = document.createElement('div');
+optsEl.className = 'btn-grid';
+const status = document.createElement('div');
+status.className = 'game-status';
+status.textContent = 'Выберите правильный вариант...';
+    const advance = () => {
+idx++;
+locked = false;
+if (idx < questions.length) {
+renderQ();
+} else {
+showDecryptedGreeting(targetTimestamp);
+}
+};
+item.opts.forEach((opt, i) => {
+const btn = document.createElement('button');
+btn.className = 'term-btn';
+btn.textContent = opt;
+btn.onclick = () => {
+if (locked) return;
+if (i === item.ans) {
+locked = true;
+status.className = 'game-status';
+status.textContent = idx + 1 < questions.length ? 'ВЕРНО. СЛЕДУЮЩИЙ ВОПРОС...' : 'ДОПУСК ПОДТВЕРЖДЕН! РАСШИФРОВКА...';
+setTimeout(advance, 550);
+} else {
+errs++;
+if (errs >= 2) locked = true;
+handleMistake(status, 'ДОСТУП ОТКЛОНЕН! НЕВЕРНЫЙ ОТВЕТ.', errs, advance);
+}
+};
+optsEl.appendChild(btn);
+    });
+box.appendChild(title);
+box.appendChild(hint);
+box.appendChild(optsEl);
+box.appendChild(status);
+container.appendChild(box);
+}
+renderQ();
 }
