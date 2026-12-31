@@ -3,87 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Луна Фронтир 18+ | Терминал ЦК</title>
+    <title>В РАЗРАБОТКЕ | Терминал ЦК</title>
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
+    <!-- ЭЛТ и VHS эффекты -->
     <div class="crt-overlay"></div>
     <div class="vhs-scanline"></div>
 
-    <div id="online-tracker" class="online-badge">
-        <span class="pulse-dot"></span>
-        <span>ТЕРМИНАЛОВ В СЕТИ: <strong id="online-count">1</strong></span>
-    </div>
+    <!-- Фоновый ASCII-глаз -->
+    <canvas id="eye-canvas"></canvas>
 
-    <div id="eye-canvas-container"></div>
+    <!-- ЭКРАН ТЕХНИЧЕСКОГО ОБСЛУЖИВАНИЯ (ЗАГЛУШКА) -->
+    <div id="maintenance-overlay" class="maintenance-wrapper">
+        <div class="maintenance-card">
+            <h1 class="maint-title">В РАЗРАБОТКЕ</h1>
 
-    <div id="boot-screen">
-        <div id="console-output"></div><span class="cursor"></span>
-    </div>
+            <!-- ASCII-иллюстрация инженерного барьера с сигнальными маячками -->
+            <pre class="ascii-barrier" aria-hidden="true">
+      <span class="beacon">(●)</span>                           <span class="beacon">(●)</span>
+   ╔═══╩═════════════════════════════╩═══╗
+   ║  / / / / / / / / / / / / / / / / /  ║
+   ╠═════════════════════════════════════╣
+   ║   [ ВНИМАНИЕ: ИНЖЕНЕРНЫЕ РАБОТЫ ]   ║
+   ╠═════════════════════════════════════╣
+   ║  \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \  ║
+   ╚═══╦═════════════════════════════╦═══╝
+       ║            /▲\              ║
+       ║           /███\      /▲\    ║
+   ════╩══════════/█████\════/███\═══╩════
+            </pre>
 
-    <div id="main-screen">
-        <div class="server-badge">SS14 // ЛУНА ФРОНТИР 18+ // ДИРЕКТИВА ИВЕНТ-ОТДЕЛА</div>
-        
-        <div class="terminal-window">
-            <div id="countdown-wrapper" class="countdown-section">
-                <div class="section-header">[ ДО СНЯТИЯ БЛОКИРОВКИ СЕКТОРА ОСТАЛОСЬ ]</div>
-                <div id="countdown-timer" class="timer-grid">
-                    <div class="timer-box">
-                        <span id="hours" class="timer-num">00</span>
-                        <span class="timer-label">ЧАСОВ</span>
-                    </div>
-                    <div class="timer-sep">:</div>
-                    <div class="timer-box">
-                        <span id="minutes" class="timer-num">00</span>
-                        <span class="timer-label">МИНУТ</span>
-                    </div>
-                    <div class="timer-sep">:</div>
-                    <div class="timer-box">
-                        <span id="seconds" class="timer-num">00</span>
-                        <span class="timer-label">СЕКУНД</span>
-                    </div>
-                </div>
-            </div>
+            <p class="maint-lead">
+                Терминал ЦК находится на техническом обслуживании, но мы скоро вернёмся в строй!
+            </p>
+            <p class="maint-sub">
+                Специальный протокол доступа открыт только для персонала Delta Corp.
+            </p>
 
-            <div class="divider">==================================================</div>
-
-            <div id="payload-container" class="greeting-section">
-                <div class="locked-box">
-                    <div class="lock-icon">[ ACCESS DENIED // AES-256 ENCRYPTED ]</div>
-                    <p class="lock-desc">
-                        Содержимое директивы Ивент-отдела заблокировано протоколом безопасности.<br>
-                        Система дешифровки активируется ровно в <strong>00:00</strong> по вашему местному времени.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <footer>Delta Corp</footer>
-    <!-- Общий чат экипажа (Радиоканал 145.9) -->
-    <div id="radio-chat" class="chat-widget">
-        <div class="chat-header" id="chat-toggle">
-            <span>📡 КАНАЛ 145.9 // ЧАТ ЭКИПАЖА</span>
-            <span id="chat-arrow">▲</span>
-        </div>
-        <div class="chat-body" id="chat-body">
-            <div class="chat-nick-row">
-                <span>ПОЗЫВНОЙ:</span>
-                <input type="text" id="chat-nick" maxlength="16" placeholder="Ваш ник...">
-            </div>
-            <div class="chat-messages" id="chat-messages">
-                <div class="chat-sys">Подключение к частоте 145.9 МГц...</div>
-            </div>
-            <form class="chat-form" id="chat-form">
-                <input type="text" id="chat-input" maxlength="140" placeholder="Передать в эфир..." autocomplete="off">
-                <button type="submit">></button>
+            <!-- Спаренное окно ввода кода и кнопка (как на референсе) -->
+            <form id="maint-access-form" class="maint-form" autocomplete="off">
+                <input 
+                    type="password" 
+                    id="maint-code-input" 
+                    class="maint-input" 
+                    placeholder="Введите код доступа..." 
+                    maxlength="20"
+                    required
+                >
+                <button type="submit" class="maint-btn">АВТОРИЗАЦИЯ</button>
             </form>
+
+            <div id="maint-status-msg" class="maint-hint">
+                Введите служебный ключ для принудительного снятия блокировки сектора.
+            </div>
+
+            <div class="maint-footer">
+                Терминал «Луна Фронтир 18+» // Delta Corp
+            </div>
         </div>
     </div>
 
-    <script src="eye.js"></script>
-    <script src="puzzles.js"></script>
-    <script src="main.js"></script>
+    <!-- ========================================================= -->
+    <!-- ОСНОВНОЙ ИНТЕРФЕЙС ТЕРМИНАЛА (Скрыт до ввода верного кода) -->
+    <!-- ========================================================= -->
+    <div id="terminal-app" style="display: none;">
+        <!-- Плашка онлайна -->
+        <div class="online-badge">
+            ТЕРМИНАЛОВ В СЕТИ: <strong id="online-count">1</strong>
+        </div>
+
+        <!-- Экран консольной загрузки -->
+        <div id="boot-screen"></div>
+
+        <!-- Основное окно терминала -->
+        <div id="main-screen" style="display: none;">
+            <div class="terminal-header">
+                SS14 // ЛУНА ФРОНТИР 18+ // ДИРЕКТИВА ИВЕНТ-ОТДЕЛА
+            </div>
+
+            <div id="countdown-section">
+                <div class="countdown-label">[ ДО СНЯТИЯ БЛОКИРОВКИ СЕКТОРА ОСТАЛОСЬ ]</div>
+                <div id="timer">
+                    <span id="hours">00</span> ЧАСОВ : 
+                    <span id="minutes">00</span> МИНУТ : 
+                    <span id="seconds">00</span> СЕКУНД
+                </div>
+                <div class="divider">==================================================</div>
+                <div class="access-denied">[ ACCESS DENIED // AES-256 ENCRYPTED ]</div>
+                <p>Содержимое директивы Ивент-отдела заблокировано протоколом безопасности.</p>
+                <p>Система дешифровки активируется ровно в <strong>00:00</strong> по вашему местному времени.</p>
+            </div>
+
+            <div id="content-section" style="display: none;"></div>
+
+            <div class="terminal-footer">Delta Corp</div>
+        </div>
+
+        <!-- Виджет радиочата -->
+        <div id="radio-chat" class="collapsed">
+            <div id="chat-header">
+                <span>📡 КАНАЛ 145.9 // ЧАТ ЭКИПАЖА</span>
+                <span id="chat-toggle">▲</span>
+            </div>
+            <div id="chat-body">
+                <div id="chat-messages">
+                    <div class="sys-msg">Подключение к частоте 145.9 МГц...</div>
+                </div>
+                <div id="chat-controls">
+                    <input type="text" id="chat-nick" placeholder="ПОЗЫВНОЙ:" maxlength="20">
+                    <div class="chat-input-row">
+                        <input type="text" id="chat-input" placeholder="Сообщение..." maxlength="200">
+                        <button id="chat-send">></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Логика проверки кода доступа -->
+    <script>
+        (function() {
+            const ACCESS_CODE = '184645954';
+            const STORAGE_KEY = 'luna_maint_unlocked';
+
+            const overlay = document.getElementById('maintenance-overlay');
+            const app = document.getElementById('terminal-app');
+            const form = document.getElementById('maint-access-form');
+            const input = document.getElementById('maint-code-input');
+            const statusMsg = document.getElementById('maint-status-msg');
+
+            function loadMainScripts() {
+                const scripts = ['eye.js', 'puzzles.js', 'main.js'];
+                scripts.forEach(src => {
+                    const s = document.createElement('script');
+                    s.src = src;
+                    s.async = false;
+                    document.body.appendChild(s);
+                });
+            }
+
+            function unlockTerminal(instant = false) {
+                if (instant) {
+                    overlay.style.display = 'none';
+                    app.style.display = 'block';
+                    loadMainScripts();
+                } else {
+                    statusMsg.textContent = '[ ДОСТУП РАЗРЕШЁН // ЗАГРУЗКА ТЕРМИНАЛА... ]';
+                    statusMsg.style.color = '#33ff66';
+                    overlay.classList.add('fade-out');
+                    setTimeout(() => {
+                        overlay.style.display = 'none';
+                        app.style.display = 'block';
+                        loadMainScripts();
+                    }, 600);
+                }
+            }
+
+            // Проверяем, был ли код уже введён в этой сессии
+            if (sessionStorage.getItem(STORAGE_KEY) === 'true') {
+                unlockTerminal(true);
+            } else {
+                // Загружаем только глаз для фона заглушки
+                const eyeScript = document.createElement('script');
+                eyeScript.src = 'eye.js';
+                document.body.appendChild(eyeScript);
+            }
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = input.value.trim();
+
+                if (val === ACCESS_CODE) {
+                    sessionStorage.setItem(STORAGE_KEY, 'true');
+                    // Перезагружаем страницу, чтобы корректно стартовали все скрипты и boot-screen
+                    statusMsg.textContent = '[ КЛЮЧ ПРИНЯТ // СИНХРОНИЗАЦИЯ... ]';
+                    statusMsg.style.color = '#33ff66';
+                    setTimeout(() => location.reload(), 400);
+                } else {
+                    input.value = '';
+                    statusMsg.textContent = '[ ОШИБКА: НЕВЕРНЫЙ КОД ДОСТУПА ]';
+                    statusMsg.style.color = '#ff4444';
+                    overlay.classList.add('alert-flash');
+                    setTimeout(() => {
+                        overlay.classList.remove('alert-flash');
+                    }, 400);
+                }
+            });
+        })();
+    </script>
 </body>
 </html>
+
