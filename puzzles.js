@@ -187,38 +187,65 @@ const questions = [
 { q: "3/3: Кто следит за порядком на станции и вечно гоняется за клоуном?", opts: ["Карго", "Служба Безопасности", "Ботаники"], ans: 1 }
 ];
 let idx = 0;
-  function renderQ() {
-const item = questions[idx];
-container.innerHTML =
-'' +
-'[ ПЕРЕХВАТ АПЛИНКА // ПРОВЕРКА ЭКИПАЖА ]' +
-'' + item.q + '' +
-'' +
-'Подтвердите квалификацию...';
-const optsEl = document.getElementById('q-opts');
-const status = document.getElementById('game-status');
-item.opts.forEach((opt, i) => {
-const btn = document.createElement('button');
-btn.className = 'term-btn';
-btn.textContent = opt;
-btn.onclick = () => {
-if (i === item.ans) {
-idx++;
-if (idx < questions.length) {
-status.className = 'game-status';
-status.textContent = "ВЕРНО. СЛЕДУЮЩИЙ ВОПРОС...";
-setTimeout(renderQ, 500);
-} else {
-status.className = 'game-status';
-status.textContent = "ДОПУСК ПОДТВЕРЖДЕН! РАСШИФРОВКА...";
-setTimeout(() => showDecryptedGreeting(targetTimestamp), 700);
-}
-} else {
-  triggerErrorFlash(status, "ДОСТУП ОТКЛОНЕН! НЕВЕРНЫЙ ОТВЕТ.");
-}
-};
-optsEl.appendChild(btn);
-});
-}
-renderQ();
+  function startUplinkGame(container, targetTimestamp) {
+    const questions = [
+        { q: "1/3: Главный инструмент любого уважающего себя ассистента на станции?", opts: ["Тулбокс", "Шприцемёт", "Книга законов"], ans: 0 },
+        { q: "2/3: Какой препарат в медбее чаще всего спасает от удушья и повреждений?", opts: ["Космическая кола", "Дексалин Плюс", "Спирт"], ans: 1 },
+        { q: "3/3: Кто следит за порядком на станции и вечно гоняется за клоуном?", opts: ["Карго", "Служба Безопасности", "Ботаники"], ans: 1 }
+    ];
+    let idx = 0;
+
+    function renderQ() {
+        const item = questions[idx];
+        container.innerHTML = '';
+
+        const box = document.createElement('div');
+        box.className = 'game-box';
+
+        const title = document.createElement('div');
+        title.className = 'game-title';
+        title.textContent = '[ ПЕРЕХВАТ АПЛИНКА // ПРОВЕРКА ЭКИПАЖА ]';
+
+        const hint = document.createElement('div');
+        hint.className = 'game-hint';
+        hint.textContent = item.q;
+
+        const optsEl = document.createElement('div');
+        optsEl.className = 'btn-grid';
+
+        const status = document.createElement('div');
+        status.className = 'game-status';
+        status.textContent = 'Выберите правильный вариант...';
+
+        item.opts.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'term-btn';
+            btn.textContent = opt;
+            btn.onclick = () => {
+                if (i === item.ans) {
+                    idx++;
+                    if (idx < questions.length) {
+                        status.className = 'game-status';
+                        status.textContent = 'ВЕРНО. СЛЕДУЮЩИЙ ВОПРОС...';
+                        setTimeout(renderQ, 500);
+                    } else {
+                        status.className = 'game-status';
+                        status.textContent = 'ДОПУСК ПОДТВЕРЖДЕН! РАСШИФРОВКА...';
+                        setTimeout(() => showDecryptedGreeting(targetTimestamp), 700);
+                    }
+                } else {
+                    triggerErrorFlash(status, 'ДОСТУП ОТКЛОНЕН! НЕВЕРНЫЙ ОТВЕТ.');
+                }
+            };
+            optsEl.appendChild(btn);
+        });
+
+        box.appendChild(title);
+        box.appendChild(hint);
+        box.appendChild(optsEl);
+        box.appendChild(status);
+        container.appendChild(box);
+    }
+
+    renderQ();
 }
