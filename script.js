@@ -13,208 +13,179 @@ function init3DEye() {
     window.addEventListener('resize', resize);
     resize();
 
-    // Генерируем плотное 3D-облако символов для детализированного глаза
-    const particles = [];
+    // Палитра ASCII-символов от полной темноты до максимальной яркости
+    const ramp = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
 
-    // 1. Внешнее и внутреннее веко (многослойная 3D-дуга с толщиной)
-    const lidSteps = 110;
-    for (let i = 0; i <= lidSteps; i++) {
-        const t = (i / lidSteps) * 2 - 1; // от -1 до 1
-        const x = t * 2.55;
-        const archOuter = Math.pow(Math.max(0, 1 - t * t), 0.78) * 1.15;
-        const archInner = Math.pow(Math.max(0, 1 - t * t), 0.88) * 0.92;
+    // Координаты взгляда (плавно следуют за курсором)
+    let targetX = 0, targetY = 0;
+    let lookX = 0, lookY = 0;
 
-        // Толщина по глубине Z для объема при вращении
-        for (let z = -0.24; z <= 0.24; z += 0.12) {
-            const isEdge = Math.abs(z) > 0.15;
-            // Верхнее веко
-            particles.push({
-                x, y: -archOuter, z,
-                char: isEdge ? '#' : '@',
-                baseAlpha: isEdge ? 0.65 : 1.0,
-                size: 13
-            });
-            particles.push({
-                x: x * 0.94, y: -archInner, z: z * 0.8,
-                char: '=',
-                baseAlpha: 0.75,
-                size: 11
-            });
+    window.addEventListener('mousemove', (e) => {
+        // Нормализуем положение мыши от -1 до 1
+        targetX = ((e.clientX / width) - 0.5) * 2;
+        targetY = ((e.clientY / height) - 0.5) * 2;
+    });
 
-            // Нижнее веко
-            particles.push({
-                x, y: archOuter, z,
-                char: isEdge ? '#' : '@',
-                baseAlpha: isEdge ? 0.65 : 1.0,
-                size: 13
-            });
-            particles.push({
-                x: x * 0.94, y: archInner, z: z * 0.8,
-                char: '=',
-                baseAlpha: 0.75,
-                size: 11
-            });
+    // Поддержка сенсорных экранов
+    window.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+            targetX = ((e.touches[0].clientX / width) - 0.5) * 2;
+            targetY = ((e.touches[0].clientY / height) - 0.5) * 2;
         }
-    }
+    });
 
-    // 2. Сферическое глазное яблоко и детализированная радужка с лучами
-    const rings = 16;
-    for (let r = 1; r <= rings; r++) {
-        const radius = (r / rings) * 0.86;
-        // Выпуклость сферы по оси Z (глаз объемный, как полусфера)
-        const zSphere = Math.cos((r / rings) * (Math.PI / 2)) * 0.42;
-        const count = Math.floor(14 + r * 4.5);
-
-        for (let j = 0; j < count; j++) {
-            const angle = (j / count) * Math.PI * 2;
-            const px = Math.cos(angle) * radius;
-            const py = Math.sin(angle) * radius;
-
-            // Обрезаем всё, что выходит за пределы разреза век
-            const maxArchAtX = Math.pow(Math.max(0, 1 - Math.pow(px / 2.4, 2)), 0.88) * 0.90;
-            if (Math.abs(py) > maxArchAtX) continue;
-
-            // Веретенообразный вертикальный зрачок в центре
-            const pupilWidth = Math.cos((py / 0.68) * (Math.PI / 2)) * 0.19;
-            const isPupil = Math.abs(py) < 0.66 && Math.abs(px) < pupilWidth;
-
-            if (isPupil) {
-                // Глубокий темный зрачок с редкими символами и бликом
-                const isGlint = px < -0.04 && py < -0.18 && py > -0.35;
-                particles.push({
-                    x: px, y: py, z: zSphere + 0.08,
-                    char: isGlint ? '✦' : '·',
-                    baseAlpha: isGlint ? 1.0 : 0.35,
-                    size: isGlint ? 14 : 10,
-                    isBright: isGlint
-                });
-            } else {
-                // Лучи радужки (чередование плотных и легких символов)
-                const isRay = (j % 2 === 0);
-                let char = ':';
-                if (r > 13) char = '%';       // Темный ободок радужки (лимб)
-                else if (isRay) char = '+';   // Волокна радужки
-                else char = '.';
-
-                particles.push({
-                    x: px, y: py, z: zSphere,
-                    char,
-                    baseAlpha: r > 13 ? 0.9 : (isRay ? 0.72 : 0.42),
-                    size: 11
-                });
-            }
-        }
-    }
-
-    // 3. Центральная вертикальная ось-игла (проходит сквозь весь глаз)
-    for (let y = -1.95; y <= 1.95; y += 0.09) {
-        // Не перекрываем сам зрачок, ось идет сверху и снизу от него
-        if (Math.abs(y) < 0.72) continue;
-        for (let z = -0.15; z <= 0.15; z += 0.15) {
-            const isTip = Math.abs(y) > 1.7;
-            particles.push({
-                x: 0, y, z,
-                char: isTip ? '^' : '|',
-                baseAlpha: z === 0 ? 0.95 : 0.45,
-                size: 13,
-                isBright: z === 0
-            });
-        }
-    }
-
-    // 4. Внешнее голографическое кольцо из символов-кодов по орбите
-    const orbitChars = "01DELTA◈CORP*SS14+LUNA:";
-    const orbitCount = 64;
-    for (let i = 0; i < orbitCount; i++) {
-        const a = (i / orbitCount) * Math.PI * 2;
-        particles.push({
-            x: Math.cos(a) * 2.85,
-            y: Math.sin(a) * 2.85,
-            z: 0,
-            char: orbitChars[i % orbitChars.length],
-            baseAlpha: 0.45,
-            size: 10,
-            isOrbit: true
-        });
-    }
-
-    let angleY = 0;
-    let orbitAngle = 0;
+    let time = 0;
 
     function render() {
         ctx.clearRect(0, 0, width, height);
+        time += 0.03;
 
-        // Медленное, плавное 3D-вращение
-        angleY += 0.0045;
-        orbitAngle -= 0.003;
-        const angleX = Math.sin(angleY * 0.7) * 0.16;
+        // Плавная инерция движения зрачка за курсором + легкое живое микродвижение
+        const microX = Math.sin(time * 0.7) * 0.04;
+        const microY = Math.cos(time * 0.5) * 0.03;
+        lookX += ((targetX * 0.42 + microX) - lookX) * 0.08;
+        lookY += ((targetY * 0.28 + microY) - lookY) * 0.08;
 
-        const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
-        const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
+        // Периодическое естественное моргание (раз в ~5 секунд)
+        const blinkCycle = time % 16;
+        let blinkAmount = 0;
+        if (blinkCycle > 15.3) {
+            blinkAmount = Math.sin(((blinkCycle - 15.3) / 0.7) * Math.PI);
+        }
 
-        // Наклон для внешнего орбитального кольца
-        const oCosY = Math.cos(orbitAngle), oSinY = Math.sin(orbitAngle);
-        const oCosX = Math.cos(0.55), oSinX = Math.sin(0.55);
+        // Параметры сетки символов
+        const cellW = 7.5;
+        const cellH = 12.5;
+        const cols = 96;
+        const rows = 44;
 
-        const cx = width / 2;
-        const cy = height * 0.30;
-        const scaleBase = Math.min(width, height) * 0.14;
+        const totalW = cols * cellW;
+        const totalH = rows * cellH;
+        const startX = (width - totalW) / 2;
+        const startY = (height * 0.29) - (totalH / 2);
 
+        ctx.font = `bold 12px "Share Tech Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        const projected = [];
+        for (let r = 0; r < rows; r++) {
+            // Нормализованные координаты клетки [-1 .. 1]
+            const ny = (r / (rows - 1)) * 2 - 1;
 
-        for (let i = 0; i < particles.length; i++) {
-            const p = particles[i];
-            let x1, y2, z2;
+            for (let c = 0; c < cols; c++) {
+                const nx = (c / (cols - 1)) * 2 - 1;
 
-            if (p.isOrbit) {
-                x1 = p.x * oCosY + p.z * oSinY;
-                const z1 = -p.x * oSinY + p.z * oCosY;
-                y2 = p.y * oCosX - z1 * oSinX;
-                z2 = p.y * oSinX + z1 * oCosX;
-            } else {
-                x1 = p.x * cosY + p.z * sinY;
-                const z1 = -p.x * sinY + p.z * cosY;
-                y2 = p.y * cosX - z1 * sinX;
-                z2 = p.y * sinX + z1 * cosX;
+                // Слегка наклоняем разрез глаз для реалистичной анатомии
+                const skewY = ny - nx * 0.06;
+                const absX = Math.abs(nx);
+
+                if (absX > 0.96) continue;
+
+                // Форма разреза век (миндалевидная с учетом моргания и взгляда вверх/вниз)
+                const openFactor = Math.max(0.02, 1 - blinkAmount * 0.96);
+                const lidShiftY = lookY * 0.18;
+
+                // Верхнее и нижнее веко
+                const upperLidY = (-Math.pow(1 - Math.pow(absX / 0.94, 1.65), 0.75) * 0.56 * openFactor) + lidShiftY * 0.6;
+                const lowerLidY = (Math.pow(1 - Math.pow(absX / 0.94, 1.85), 0.85) * 0.48 * openFactor) + lidShiftY * 0.4;
+
+                // Складка верхнего века (надбровная дуга)
+                const creaseY = upperLidY - 0.16 * (1 - absX * 0.5);
+
+                let brightness = 0;
+                let isHighlight = false;
+
+                // 1. ВНУТРИ РАЗРЕЗА ГЛАЗА (Глазное яблоко, радужка, зрачок)
+                if (skewY > upperLidY && skewY < lowerLidY) {
+                    // Сферический объем глазного яблока (затемнение к краям)
+                    const sphereDist = Math.sqrt(nx * nx * 0.85 + skewY * skewY * 1.4);
+                    let scleraLight = Math.max(0.15, 0.88 - sphereDist * 0.65);
+
+                    // Тень от верхнего века на белок и радужку
+                    const distFromUpperLid = skewY - upperLidY;
+                    if (distFromUpperLid < 0.16) {
+                        scleraLight *= (0.35 + (distFromUpperLid / 0.16) * 0.65);
+                    }
+
+                    // Координаты относительно центра смещенного взгляда (зрачка)
+                    const dx = (nx - lookX) * 1.45; // Компенсируем пропорции сетки
+                    const dy = (skewY - lookY) * 1.15;
+                    const distIris = Math.sqrt(dx * dx + dy * dy);
+                    const angleIris = Math.atan2(dy, dx);
+
+                    const irisRadius = 0.44;
+                    const pupilRadius = 0.18;
+
+                    if (distIris < irisRadius) {
+                        if (distIris < pupilRadius) {
+                            // Глубокий черный зрачок
+                            brightness = 0.06;
+                        } else {
+                            // Детализированная радужка с радиальными волокнами
+                            const rays = Math.sin(angleIris * 28) * 0.14 + Math.cos(angleIris * 13 + distIris * 10) * 0.10;
+                            // Темный внешний ободок радужки (лимб)
+                            const limbus = Math.pow(distIris / irisRadius, 3) * 0.35;
+                            brightness = Math.max(0.18, (0.58 + rays - limbus) * scleraLight * 1.25);
+                        }
+
+                        // Яркий студийный блик на границе зрачка и радужки
+                        const glint1 = Math.hypot(dx + 0.13, dy + 0.14);
+                        const glint2 = Math.hypot(dx - 0.16, dy - 0.12);
+                        if (glint1 < 0.075) {
+                            brightness = 1.0;
+                            isHighlight = true;
+                        } else if (glint2 < 0.04) {
+                            brightness = 0.85;
+                            isHighlight = true;
+                        }
+                    } else {
+                        // Белок глаза (склера) с легкой текстурой
+                        brightness = scleraLight;
+                    }
+                }
+                // 2. КОЖА ВЕК И РЕЛЬЕФ ВОКРУГ ГЛАЗА
+                else {
+                    const distToUpper = Math.abs(skewY - upperLidY);
+                    const distToLower = Math.abs(skewY - lowerLidY);
+                    const distToCrease = Math.abs(skewY - creaseY);
+
+                    // Толщина ресничного края верхнего века (яркая окантовка)
+                    if (skewY <= upperLidY && distToUpper < 0.07) {
+                        brightness = 0.85 * (1 - absX * 0.4);
+                    }
+                    // Складка верхнего века (глубокая тень + световой валик над ней)
+                    else if (skewY < upperLidY && distToCrease < 0.06) {
+                        brightness = 0.22;
+                    }
+                    else if (skewY < creaseY && distToCrease < 0.18) {
+                        brightness = (0.55 - distToCrease * 2.2) * (1 - absX * 0.6);
+                    }
+                    // Нижнее веко (световой блик на краешке и плавное затухание вниз)
+                    else if (skewY >= lowerLidY && distToLower < 0.22) {
+                        brightness = (0.68 - distToLower * 2.8) * (1 - absX * 0.5);
+                    }
+                }
+
+                // Отсекаем совсем пустые клетки
+                if (brightness <= 0.05) continue;
+
+                // Выбираем символ из палитры по яркости
+                const charIdx = Math.min(ramp.length - 1, Math.floor(brightness * (ramp.length - 1)));
+                const ch = ramp[charIdx];
+                if (ch === ' ') continue;
+
+                const px = startX + c * cellW;
+                const py = startY + r * cellH;
+
+                if (isHighlight) {
+                    ctx.fillStyle = `rgba(225, 255, 235, 1)`;
+                } else {
+                    const alpha = Math.min(1, 0.25 + brightness * 0.85);
+                    ctx.fillStyle = `rgba(51, 255, 102, ${alpha})`;
+                }
+
+                ctx.fillText(ch, px, py);
             }
-
-            const fov = 8.5;
-            const persp = fov / (fov - z2);
-
-            projected.push({
-                sx: cx + x1 * scaleBase * persp,
-                sy: cy + y2 * scaleBase * persp,
-                sz: z2,
-                persp,
-                char: p.char,
-                baseAlpha: p.baseAlpha,
-                size: p.size,
-                isBright: p.isBright
-            });
-        }
-
-        // Сортируем от дальних символов к ближним для правильного 3D-объема
-        projected.sort((a, b) => a.sz - b.sz);
-
-        for (let i = 0; i < projected.length; i++) {
-            const pt = projected[i];
-            // Затухание дальних слоев (эффект глубины)
-            const depthShade = Math.max(0.2, Math.min(1.1, (pt.sz + 1.2) / 1.8));
-            const alpha = Math.min(1, pt.baseAlpha * depthShade);
-            const fontSize = Math.round(pt.size * pt.persp);
-
-            ctx.font = `bold ${fontSize}px "Share Tech Mono", monospace`;
-
-            if (pt.isBright && pt.sz > 0) {
-                ctx.fillStyle = `rgba(190, 255, 210, ${alpha})`;
-            } else {
-                ctx.fillStyle = `rgba(51, 255, 102, ${alpha})`;
-            }
-
-            ctx.fillText(pt.char, pt.sx, pt.sy);
         }
 
         requestAnimationFrame(render);
@@ -227,7 +198,7 @@ const bootLines = [
     "BIOS DATE 12/31/2564 14:22:09 VER 14.8.8",
     "CPU: DELTA-CORP QUANTUM CORE @ 4.20 THz",
     "CHECKING MEMORY... 65536 MB OK",
-    "INITIALIZING ASCII OPTIC MATRIX... [OK]",
+    "CALIBRATING BIOMETRIC OPTIC SENSOR... [OK]",
     "CONNECTING TO SECTOR: LUNA FRONTIER [18+]...",
     "DECRYPTING TRANSMISSION PACKET...",
     "WARNING: VHS SIGNAL INTERFERENCE DETECTED",
