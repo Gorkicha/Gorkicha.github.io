@@ -1,3 +1,4 @@
+// --- 1. РЕАЛИСТИЧНЫЙ ASCII-ГЛАЗ, СЛЕДЯЩИЙ ЗА КУРСОРОМ ---
 function init3DEye() {
     const container = document.getElementById('eye-canvas-container');
     container.innerHTML = '';
@@ -13,20 +14,16 @@ function init3DEye() {
     window.addEventListener('resize', resize);
     resize();
 
-    // Палитра ASCII-символов от полной темноты до максимальной яркости
     const ramp = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
 
-    // Координаты взгляда (плавно следуют за курсором)
     let targetX = 0, targetY = 0;
     let lookX = 0, lookY = 0;
 
     window.addEventListener('mousemove', (e) => {
-        // Нормализуем положение мыши от -1 до 1
         targetX = ((e.clientX / width) - 0.5) * 2;
         targetY = ((e.clientY / height) - 0.5) * 2;
     });
 
-    // Поддержка сенсорных экранов
     window.addEventListener('touchmove', (e) => {
         if (e.touches.length > 0) {
             targetX = ((e.touches[0].clientX / width) - 0.5) * 2;
@@ -40,20 +37,17 @@ function init3DEye() {
         ctx.clearRect(0, 0, width, height);
         time += 0.03;
 
-        // Плавная инерция движения зрачка за курсором + легкое живое микродвижение
         const microX = Math.sin(time * 0.7) * 0.04;
         const microY = Math.cos(time * 0.5) * 0.03;
         lookX += ((targetX * 0.42 + microX) - lookX) * 0.08;
         lookY += ((targetY * 0.28 + microY) - lookY) * 0.08;
 
-        // Периодическое естественное моргание (раз в ~5 секунд)
         const blinkCycle = time % 16;
         let blinkAmount = 0;
         if (blinkCycle > 15.3) {
             blinkAmount = Math.sin(((blinkCycle - 15.3) / 0.7) * Math.PI);
         }
 
-        // Параметры сетки символов
         const cellW = 7.5;
         const cellH = 12.5;
         const cols = 96;
@@ -69,46 +63,35 @@ function init3DEye() {
         ctx.textBaseline = 'middle';
 
         for (let r = 0; r < rows; r++) {
-            // Нормализованные координаты клетки [-1 .. 1]
             const ny = (r / (rows - 1)) * 2 - 1;
 
             for (let c = 0; c < cols; c++) {
                 const nx = (c / (cols - 1)) * 2 - 1;
-
-                // Слегка наклоняем разрез глаз для реалистичной анатомии
                 const skewY = ny - nx * 0.06;
                 const absX = Math.abs(nx);
 
                 if (absX > 0.96) continue;
 
-                // Форма разреза век (миндалевидная с учетом моргания и взгляда вверх/вниз)
                 const openFactor = Math.max(0.02, 1 - blinkAmount * 0.96);
                 const lidShiftY = lookY * 0.18;
 
-                // Верхнее и нижнее веко
                 const upperLidY = (-Math.pow(1 - Math.pow(absX / 0.94, 1.65), 0.75) * 0.56 * openFactor) + lidShiftY * 0.6;
                 const lowerLidY = (Math.pow(1 - Math.pow(absX / 0.94, 1.85), 0.85) * 0.48 * openFactor) + lidShiftY * 0.4;
-
-                // Складка верхнего века (надбровная дуга)
                 const creaseY = upperLidY - 0.16 * (1 - absX * 0.5);
 
                 let brightness = 0;
                 let isHighlight = false;
 
-                // 1. ВНУТРИ РАЗРЕЗА ГЛАЗА (Глазное яблоко, радужка, зрачок)
                 if (skewY > upperLidY && skewY < lowerLidY) {
-                    // Сферический объем глазного яблока (затемнение к краям)
                     const sphereDist = Math.sqrt(nx * nx * 0.85 + skewY * skewY * 1.4);
                     let scleraLight = Math.max(0.15, 0.88 - sphereDist * 0.65);
 
-                    // Тень от верхнего века на белок и радужку
                     const distFromUpperLid = skewY - upperLidY;
                     if (distFromUpperLid < 0.16) {
                         scleraLight *= (0.35 + (distFromUpperLid / 0.16) * 0.65);
                     }
 
-                    // Координаты относительно центра смещенного взгляда (зрачка)
-                    const dx = (nx - lookX) * 1.45; // Компенсируем пропорции сетки
+                    const dx = (nx - lookX) * 1.45;
                     const dy = (skewY - lookY) * 1.15;
                     const distIris = Math.sqrt(dx * dx + dy * dy);
                     const angleIris = Math.atan2(dy, dx);
@@ -118,17 +101,13 @@ function init3DEye() {
 
                     if (distIris < irisRadius) {
                         if (distIris < pupilRadius) {
-                            // Глубокий черный зрачок
                             brightness = 0.06;
                         } else {
-                            // Детализированная радужка с радиальными волокнами
                             const rays = Math.sin(angleIris * 28) * 0.14 + Math.cos(angleIris * 13 + distIris * 10) * 0.10;
-                            // Темный внешний ободок радужки (лимб)
                             const limbus = Math.pow(distIris / irisRadius, 3) * 0.35;
                             brightness = Math.max(0.18, (0.58 + rays - limbus) * scleraLight * 1.25);
                         }
 
-                        // Яркий студийный блик на границе зрачка и радужки
                         const glint1 = Math.hypot(dx + 0.13, dy + 0.14);
                         const glint2 = Math.hypot(dx - 0.16, dy - 0.12);
                         if (glint1 < 0.075) {
@@ -139,37 +118,26 @@ function init3DEye() {
                             isHighlight = true;
                         }
                     } else {
-                        // Белок глаза (склера) с легкой текстурой
                         brightness = scleraLight;
                     }
-                }
-                // 2. КОЖА ВЕК И РЕЛЬЕФ ВОКРУГ ГЛАЗА
-                else {
+                } else {
                     const distToUpper = Math.abs(skewY - upperLidY);
                     const distToLower = Math.abs(skewY - lowerLidY);
                     const distToCrease = Math.abs(skewY - creaseY);
 
-                    // Толщина ресничного края верхнего века (яркая окантовка)
                     if (skewY <= upperLidY && distToUpper < 0.07) {
                         brightness = 0.85 * (1 - absX * 0.4);
-                    }
-                    // Складка верхнего века (глубокая тень + световой валик над ней)
-                    else if (skewY < upperLidY && distToCrease < 0.06) {
+                    } else if (skewY < upperLidY && distToCrease < 0.06) {
                         brightness = 0.22;
-                    }
-                    else if (skewY < creaseY && distToCrease < 0.18) {
+                    } else if (skewY < creaseY && distToCrease < 0.18) {
                         brightness = (0.55 - distToCrease * 2.2) * (1 - absX * 0.6);
-                    }
-                    // Нижнее веко (световой блик на краешке и плавное затухание вниз)
-                    else if (skewY >= lowerLidY && distToLower < 0.22) {
+                    } else if (skewY >= lowerLidY && distToLower < 0.22) {
                         brightness = (0.68 - distToLower * 2.8) * (1 - absX * 0.5);
                     }
                 }
 
-                // Отсекаем совсем пустые клетки
                 if (brightness <= 0.05) continue;
 
-                // Выбираем символ из палитры по яркости
                 const charIdx = Math.min(ramp.length - 1, Math.floor(brightness * (ramp.length - 1)));
                 const ch = ramp[charIdx];
                 if (ch === ' ') continue;
@@ -194,15 +162,16 @@ function init3DEye() {
     render();
 }
 
+// --- 2. КОНСОЛЬНАЯ ЗАГРУЗКА ---
 const bootLines = [
-    "BIOS DATE 12/31/2564 14:22:09 VER 14.8.8",
+    "BIOS DATE 12/31/2026 23:59:59 VER 14.8.8",
     "CPU: DELTA-CORP QUANTUM CORE @ 4.20 THz",
     "CHECKING MEMORY... 65536 MB OK",
     "CALIBRATING BIOMETRIC OPTIC SENSOR... [OK]",
     "CONNECTING TO SECTOR: LUNA FRONTIER [18+]...",
-    "DECRYPTING TRANSMISSION PACKET...",
+    "ENCRYPTED EVENT DIRECTIVE DETECTED...",
     "WARNING: VHS SIGNAL INTERFERENCE DETECTED",
-    "LOADING MESSAGE..."
+    "SYNCHRONIZING LOCAL TIME CLOCK..."
 ];
 
 const output = document.getElementById('console-output');
@@ -231,7 +200,68 @@ function typeNextLine() {
     }
 }
 
+// --- 3. ОБРАТНЫЙ ОТСЧЕТ ДО 00:00 ПО МЕСТНОМУ ВРЕМЕНИ И РАСШИФРОВКА ---
+function decryptPayload(targetTimestamp) {
+    const yearKey = new Date(targetTimestamp).getFullYear();
+    const encodedData = [
+        1041, 1084, 1087, 1072, 1079, 1076, 1085, 1080, 1082, 1086, 1084, 44, 32, 1101, 1082, 1080, 1087, 1072, 1078, 33, 124,
+        1042, 1077, 1089, 1100, 32, 1048, 1074, 1077, 1085, 1090, 45, 1086, 1090, 1076, 1077, 1083, 32, 1087, 1088, 1086, 1077,
+        1082, 1090, 1072, 32, 171, 1051, 1091, 1085, 1072, 32, 1060, 1088, 1086, 1085, 1090, 1080, 1088, 32, 49, 56, 43, 187,
+        32, 1087, 1086, 1079, 1076, 1088, 1072, 1074, 1083, 1103, 1077, 1090, 32, 1074, 1072, 1089, 32, 1089, 32, 1053, 1086,
+        1074, 1099, 1084, 32, 1075, 1086, 1076, 1086, 1084, 33, 32, 1057, 1087, 1072, 1089, 1080, 1073, 1086, 32, 1079, 1072,
+        32, 1082, 1072, 1078, 1076, 1091, 1102, 32, 1086, 1090, 1099, 1075, 1088, 1072, 1085, 1085, 1091, 1102, 32, 1089, 1084,
+        1077, 1085, 1091, 44, 32, 1082, 1088, 1091, 1090, 1099, 1077, 32, 1080, 1089, 1090, 1086, 1088, 1080, 1080, 44, 32,
+        1074, 1099, 1078, 1080, 1074, 1072, 1085, 1080, 1077, 32, 1074, 32, 1089, 1072, 1084, 1099, 1093, 32, 1073, 1077, 1079,
+        1091, 1084, 1085, 1099, 1093, 32, 1080, 1074, 1077, 1085, 1090, 1072, 1093, 32, 1080, 32, 1078, 1080, 1074, 1091, 1102,
+        32, 1072, 1090, 1084, 1086, 1089, 1092, 1077, 1088, 1091, 32, 1085, 1072, 32, 1089, 1090, 1072, 1085, 1094, 1080, 1080,
+        46, 32, 1055, 1091, 1089, 1090, 1100, 32, 1074, 32, 1085, 1086, 1074, 1086, 1084, 32, 1075, 1086, 1076, 1091, 32,
+        1075, 1077, 1085, 1077, 1088, 1072, 1090, 1086, 1088, 32, 1085, 1077, 32, 1089, 1088, 1099, 1074, 1072, 1077, 1090, 1089,
+        1103, 32, 1073, 1077, 1079, 32, 1087, 1088, 1080, 1095, 1080, 1085, 1099, 44, 32, 1074, 32, 1084, 1077, 1076, 1073,
+        1077, 1077, 32, 1074, 1089, 1077, 1075, 1076, 1072, 32, 1093, 1074, 1072, 1090, 1072, 1077, 1090, 32, 1082, 1088, 1080,
+        1086, 45, 1088, 1072, 1089, 1090, 1074, 1086, 1088, 1072, 44, 32, 1072, 32, 1074, 1087, 1077, 1088, 1077, 1076, 1080,
+        32, 1078, 1076, 1105, 1090, 32, 1077, 1097, 1105, 32, 1073, 1086, 1083, 1100, 1096, 1077, 32, 1083, 1077, 1075, 1077,
+        1085, 1076, 1072, 1088, 1085, 1099, 1093, 32, 1087, 1088, 1080, 1082, 1083, 1102, 1095, 1077, 1085, 1080, 1081, 33, 124,
+8212, 32, 1057, 32, 1083, 1102, 1073, 1086, 1074, 1100, 1102, 32, 1080, 32, 1091, 1074, 1072, 1078, 1077, 1085, 1080,
+1077, 1084, 44, 32, 1074, 1077, 1089, 1100, 32, 1048, 1074, 1077, 1085, 1090, 45, 1086, 1090, 1076, 1077, 1083
+].map(code => code ^ (yearKey - 2027));
+const fullStr = String.fromCharCode(...encodedData);
+const [title, body, sign] = fullStr.split("|");
+return `
+
+${title}
+${body}
+${sign}
+
+`;
+}
+function startCountdown() {
+const targetLocalMidnight = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+const timerWrapper = document.getElementById("countdown-wrapper");
+const payloadContainer = document.getElementById("payload-container");
+let unlocked = false;
+function updateTimer() {
+const now = Date.now();
+const diff = targetLocalMidnight - now;
+if (diff <= 0) {
+    if (!unlocked) {
+unlocked = true;
+timerWrapper.innerHTML = '[ ДИРЕКТИВА РАСШИФРОВАНА // С НОВЫМ 2027 ГОДОМ! ]';
+payloadContainer.innerHTML = decryptPayload(targetLocalMidnight);
+}
+return;
+}
+const totalHours = Math.floor(diff / (1000 * 60 * 60));
+const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+const s = Math.floor((diff % (1000 * 60)) / 1000);
+document.getElementById("hours").textContent = String(totalHours).padStart(2, "0");
+document.getElementById("minutes").textContent = String(m).padStart(2, "0");
+document.getElementById("seconds").textContent = String(s).padStart(2, "0");
+}
+updateTimer();
+setInterval(updateTimer, 1000);
+}
 document.addEventListener('DOMContentLoaded', () => {
-    init3DEye();
-    setTimeout(typeNextLine, 300);
+init3DEye();
+startCountdown();
+setTimeout(typeNextLine, 300);
 });
