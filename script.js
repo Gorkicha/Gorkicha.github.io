@@ -1,121 +1,153 @@
 function init3DEye() {
-    if (typeof THREE === 'undefined') return;
-
     const container = document.getElementById('eye-canvas-container');
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.z = 5.5;
+    container.innerHTML = '';
+    const canvas = document.createElement('canvas');
+    container.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
-    container.appendChild(renderer.domElement);
+    let width, height;
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
-    const texCanvas = document.createElement('canvas');
-    texCanvas.width = 1024;
-    texCanvas.height = 512;
-    const ctx = texCanvas.getContext('2d');
+    // Координаты мыши для плавного слежения взглядом
+    let targetYaw = 0, targetPitch = 0;
+    let currentYaw = 0, currentPitch = 0;
 
-    ctx.fillStyle = '#0d1f12';
-    ctx.fillRect(0, 0, 1024, 512);
+    window.addEventListener('mousemove', (e) => {
+        targetYaw = ((e.clientX / width) - 0.5) * 1.1;
+        targetPitch = ((e.clientY / height) - 0.5) * 0.9;
+    });
 
-    ctx.strokeStyle = 'rgba(51, 255, 102, 0.18)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 40; i++) {
-        ctx.beginPath();
-        let x = Math.random() * 1024;
-        let y = Math.random() * 512;
-        ctx.moveTo(x, y);
-        for (let j = 0; j < 5; j++) {
-            x += (Math.random() - 0.5) * 80;
-            y += (Math.random() - 0.5) * 80;
-            ctx.lineTo(x, y);
+    // Генерируем 3D-точки на поверхности сферы (меридианы, параллели, радужка, зрачок)
+    const points = [];
+    const latSteps = 26;
+    const lonSteps = 44;
+
+    for (let i = 0; i <= latSteps; i++) {
+        const theta = (i / latSteps) * Math.PI; // от 0 до PI (от центра зрачка к затылку)
+        for (let j = 0; j < lonSteps; j++) {
+            const phi = (j / lonSteps) * Math.PI * 2;
+            // Ориентируем полюс (theta = 0) прямо на зрителя (+Z)
+            const x = Math.sin(theta) * Math.cos(phi);
+            const y = Math.sin(theta) * Math.sin(phi);
+            const z = Math.cos(theta);
+
+            let type = 'sclera'; // Белок глаза
+            if (theta < 0.24) type = 'pupil';       // Зрачок
+            else if (theta < 0.56) type = 'iris';   // Радужка
+            else if (theta < 0.60) type = 'limbus'; // Контур радужки
+
+            points.push({ x, y, z, theta, phi, type });
         }
-        ctx.stroke();
     }
-
-    const cx = 512, cy = 256;
-
-    const grad = ctx.createRadialGradient(cx, cy, 15, cx, cy, 95);
-    grad.addColorStop(0, '#000000');
-    grad.addColorStop(0.35, '#11662b');
-    grad.addColorStop(0.75, '#33ff66');
-    grad.addColorStop(1, '#0d1f12');
-
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 95, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(5, 20, 10, 0.65)';
-    ctx.lineWidth = 2;
-    for (let a = 0; a < Math.PI * 2; a += 0.08) {
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * 28, cy + Math.sin(a) * 28);
-        ctx.lineTo(cx + Math.cos(a) * 88, cy + Math.sin(a) * 88);
-        ctx.stroke();
-    }
-
-    ctx.fillStyle = '#020502';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(200, 255, 220, 0.8)';
-    ctx.beginPath();
-    ctx.arc(cx - 12, cy - 12, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    const texture = new THREE.CanvasTexture(texCanvas);
-    const geometry = new THREE.SphereGeometry(1.7, 64, 64);
-    geometry.rotateY(-Math.PI / 2);
-
-    const material = new THREE.MeshStandardMaterial({
-        map: texture,
-        roughness: 0.25,
-        metalness: 0.1
-    });
-
-    const eyeMesh = new THREE.Mesh(geometry, material);
-    scene.add(eyeMesh);
-
-    const ringGeo = new THREE.RingGeometry(2.15, 2.2, 64);
-    const ringMat = new THREE.MeshBasicMaterial({
-        color: 0x33ff66,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.4
-    });
-    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-    scene.add(ringMesh);
-
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
-    scene.add(ambientLight);
-
-    const pointLight = new THREE.PointLight(0x33ff66, 1.2, 15);
-    pointLight.position.set(3, 3, 5);
-    scene.add(pointLight);
 
     let time = 0;
-    function animate() {
-        requestAnimationFrame(animate);
-        time += 0.015;
 
-        eyeMesh.rotation.y = Math.sin(time * 0.7) * 0.55 + Math.cos(time * 0.3) * 0.2;
-        eyeMesh.rotation.x = Math.cos(time * 0.5) * 0.35;
-        eyeMesh.rotation.z = Math.sin(time * 0.4) * 0.15;
+    function render() {
+        ctx.clearRect(0, 0, width, height);
+        time += 0.02;
 
-        ringMesh.rotation.z -= 0.005;
+        // Смешиваем автоматическое вращение и слежение за мышью
+        const autoYaw = Math.sin(time * 0.65) * 0.48 + Math.cos(time * 0.28) * 0.18;
+        const autoPitch = Math.cos(time * 0.45) * 0.32;
 
-        renderer.render(scene, camera);
+        currentYaw += ((autoYaw + targetYaw) - currentYaw) * 0.05;
+        currentPitch += ((autoPitch + targetPitch) - currentPitch) * 0.05;
+
+        const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
+        const cosX = Math.cos(currentPitch), sinX = Math.sin(currentPitch);
+
+        const cx = width / 2;
+        const cy = height / 2;
+        const radius = Math.min(width, height) * 0.27;
+
+        // Внешние голографические кольца вокруг 3D-сферы
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(time * 0.15);
+        ctx.strokeStyle = 'rgba(51, 255, 102, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(-time * 0.35);
+        ctx.setLineDash([4, 14]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.38, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Проецируем 3D-точки сферы на 2D-экран
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+
+            // Вращение по оси Y (влево-вправо)
+            const x1 = p.x * cosY + p.z * sinY;
+            const z1 = -p.x * sinY + p.z * cosY;
+
+            // Вращение по оси X (вверх-вниз)
+            const y2 = p.y * cosX - z1 * sinX;
+            const z2 = p.y * sinX + z1 * cosX;
+
+            // Отсекаем невидимую заднюю сторону сферы (z2 < -0.15)
+            if (z2 < -0.15) continue;
+
+            // Перспективное искажение для настоящего 3D-объема
+            const fov = 3.2;
+            const scale = fov / (fov - z2);
+            const screenX = cx + x1 * radius * scale;
+            const screenY = cy + y2 * radius * scale;
+
+            const depthAlpha = Math.max(0.1, (z2 + 0.2) / 1.2);
+
+            if (p.type === 'pupil') {
+                ctx.fillStyle = `rgba(10, 40, 18, ${depthAlpha * 0.9})`;
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, 3.2 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (p.type === 'iris') {
+                // Пульсация радужки
+                const pulse = 0.75 + Math.sin(time * 3 + p.phi * 4) * 0.25;
+                ctx.fillStyle = `rgba(51, 255, 102, ${depthAlpha * pulse})`;
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, 2.6 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (p.type === 'limbus') {
+                ctx.fillStyle = `rgba(180, 255, 200, ${depthAlpha * 0.95})`;
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, 2.2 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Голографическая сетка глазного яблока
+                ctx.fillStyle = `rgba(51, 255, 102, ${depthAlpha * 0.35})`;
+                ctx.fillRect(screenX - 1, screenY - 1, 2 * scale, 2 * scale);
+            }
+        }
+
+        // Светящееся ядро зрачка в 3D-центре передней полусферы
+        const pupilX = cx + sinY * cosX * radius * (3.2 / (3.2 - cosY * cosX));
+        const pupilY = cy - sinX * radius * (3.2 / (3.2 - cosY * cosX));
+
+        const grad = ctx.createRadialGradient(pupilX, pupilY, 2, pupilX, pupilY, radius * 0.35);
+        grad.addColorStop(0, 'rgba(0, 10, 2, 0.95)');
+        grad.addColorStop(0.45, 'rgba(51, 255, 102, 0.35)');
+        grad.addColorStop(1, 'rgba(51, 255, 102, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(pupilX, pupilY, radius * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        requestAnimationFrame(render);
     }
-    animate();
 
-    window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+    render();
 }
 
 const bootLines = [
@@ -156,6 +188,6 @@ function typeNextLine() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    try { init3DEye(); } catch (e) { console.error(e); }
+    init3DEye();
     setTimeout(typeNextLine, 300);
 });
