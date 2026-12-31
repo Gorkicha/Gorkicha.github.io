@@ -163,3 +163,18 @@ footer {
     text-transform: uppercase;
     z-index: 10;
 }
+#eye-canvas-container.visible {
+    opacity: 0.65;
+}
+
+.greeting-text {
+    font-size: 1.15rem;
+    line-height: 1.75;
+    color: #e2ffe9;
+    max-width: 620px;
+    background: rgba(5, 10, 6, 0.82);
+    backdrop-filter: blur(3px);
+    padding: 20px 26px;
+    border: 1px solid rgba(51, 255, 102, 0.45);
+    box-shadow: 0 0 25px rgba(0, 0, 0, 0.9);
+}
