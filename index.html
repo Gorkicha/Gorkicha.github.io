@@ -1,1 +1,245 @@
-<h1>Мой сайт работает!</h1>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Луна Фронтир 18+ | Delta Corp</title>
+    <style>
+        @import url('https://googleapis.com');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #050805;
+            color: #33ff66;
+            font-family: 'Share Tech Mono', 'Courier New', monospace;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            text-shadow: 0 0 8px rgba(51, 255, 102, 0.6);
+        }
+
+        /* VHS / ЭЛТ эффект (строки развертки и виньетка) */
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            background: 
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%),
+                radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.85) 100%);
+            background-size: 100% 4px, 100% 100%;
+            pointer-events: none;
+            z-index: 100;
+            animation: flicker 0.15s infinite;
+        }
+
+        /* Бегущая полоса VHS */
+        .vhs-scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.06);
+            box-shadow: 0 0 15px rgba(51, 255, 102, 0.2);
+            pointer-events: none;
+            z-index: 101;
+            animation: scanline 6s linear infinite;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.96; }
+            50% { opacity: 1; }
+            100% { opacity: 0.98; }
+        }
+
+        @keyframes scanline {
+            0% { top: -5%; }
+            100% { top: 105%; }
+        }
+
+        /* Экран 1: Консольная загрузка */
+        #boot-screen {
+            width: 90%;
+            max-width: 750px;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            z-index: 10;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 10px;
+            height: 1.1rem;
+            background: #33ff66;
+            animation: blink 0.8s infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        /* Экран 2: Поздравление и фон */
+        #main-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+            max-width: 800px;
+            animation: fadeIn 1.2s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; filter: blur(4px); }
+            to { opacity: 1; filter: blur(0); }
+        }
+
+        /* Фоновый вращающийся глаз */
+        .bg-eye-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 340px;
+            height: 340px;
+            opacity: 0.14;
+            z-index: 1;
+            pointer-events: none;
+            display: none;
+        }
+
+        .rotating-eye {
+            width: 100%;
+            height: 100%;
+            animation: spinSlow 25s linear infinite;
+        }
+
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .server-badge {
+            border: 1px solid #33ff66;
+            padding: 4px 14px;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            background: rgba(51, 255, 102, 0.08);
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            margin-bottom: 18px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .greeting-text {
+            font-size: 1.15rem;
+            line-height: 1.7;
+            color: #c8ffd6;
+            max-width: 620px;
+            margin-bottom: 30px;
+        }
+
+        /* Подпись снизу */
+        footer {
+            position: fixed;
+            bottom: 16px;
+            font-size: 0.75rem;
+            letter-spacing: 3px;
+            color: rgba(51, 255, 102, 0.5);
+            text-transform: uppercase;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="crt-overlay"></div>
+    <div class="vhs-scanline"></div>
+
+    <!-- Фоновый глаз -->
+    <div class="bg-eye-container" id="bg-eye">
+        <svg class="rotating-eye" viewBox="0 0 200 200" fill="none" stroke="#33ff66" stroke-width="2">
+            <!-- Внешнее кольцо и деления -->
+            <circle cx="100" cy="100" r="90" stroke-dasharray="8 6" />
+            <circle cx="100" cy="100" r="78" stroke-width="1" />
+            <!-- Контур глаза -->
+            <path d="M 20 100 Q 100 30 180 100 Q 100 170 20 100 Z" stroke-width="3" fill="rgba(51, 255, 102, 0.05)" />
+            <!-- Радужка и зрачок -->
+            <circle cx="100" cy="100" r="28" stroke-width="2.5" />
+            <circle cx="100" cy="100" r="10" fill="#33ff66" />
+        </svg>
+    </div>
+
+    <!-- Экран 1: Загрузка -->
+    <div id="boot-screen">
+        <div id="console-output"></div><span class="cursor"></span>
+    </div>
+
+    <!-- Экран 2: Основная визитка -->
+    <div id="main-screen">
+        <div class="server-badge">SS14 // СЕКТОР: ЛУНА ФРОНТИР 18+</div>
+        <h1>С праздником, экипаж!</h1>
+        <p class="greeting-text">
+            Внимание всем отсекам станции. Центральное командование передает поздравления личному составу. 
+            Пусть сингулярность не срывается, в медбее всегда хватает крио-раствора, а смены проходят ярко и без лишних жертв!
+        </p>
+    </div>
+
+    <footer>Delta Corp</footer>
+
+    <script>
+        const bootLines = [
+            "BIOS DATE 12/31/2564 14:22:09 VER 14.8.8",
+            "CPU: DELTA-CORP QUANTUM CORE @ 4.20 THz",
+            "CHECKING MEMORY... 65536 MB OK",
+            "CONNECTING TO SECTOR: LUNA FRONTIER [18+]...",
+            "DECRYPTING TRANSMISSION PACKET...",
+            "WARNING: VHS SIGNAL INTERFERENCE DETECTED",
+            "BYPASSING SECURITY PROTOCOLS... [SUCCESS]",
+            "LOADING MESSAGE..."
+        ];
+
+        const output = document.getElementById('console-output');
+        const bootScreen = document.getElementById('boot-screen');
+        const mainScreen = document.getElementById('main-screen');
+        const bgEye = document.getElementById('bg-eye');
+
+        let lineIndex = 0;
+
+        function typeNextLine() {
+            if (lineIndex < bootLines.length) {
+                const p = document.createElement('div');
+                p.textContent = "> " + bootLines[lineIndex];
+                output.appendChild(p);
+                lineIndex++;
+                setTimeout(typeNextLine, 350 + Math.random() * 250);
+            } else {
+                setTimeout(() => {
+                    bootScreen.style.display = 'none';
+                    bgEye.style.display = 'block';
+                    mainScreen.style.display = 'flex';
+                }, 700);
+            }
+        }
+
+        window.onload = () => setTimeout(typeNextLine, 400);
+    </script>
+</body>
+</html>
+
