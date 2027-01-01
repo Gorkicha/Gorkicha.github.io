@@ -1,87 +1,94 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>В РАЗРАБОТКЕ | Терминал ЦК</title>
-        <link rel="preconnect" href="https://googleapis.com">
-    <link rel="preconnect" href="https://gstatic.com" crossorigin>
-    <link href="https://googleapis.com" rel="stylesheet">
+    <title>В РАЗРАБОТКЕ | ТЕРМИНАЛ ЦК</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- ЭЛТ и VHS эффекты -->
+    <!-- CRT / VHS эффекты -->
     <div class="crt-overlay"></div>
     <div class="vhs-scanline"></div>
 
     <!-- Фоновый ASCII-глаз -->
-    <canvas id="eye-canvas"></canvas>
+    <canvas id="eye-canvas" aria-hidden="true"></canvas>
 
-    <!-- ЭКРАН ТЕХНИЧЕСКОГО ОБСЛУЖИВАНИЯ -->
+    <!-- Экран технического обслуживания / шлюз доступа -->
     <div id="maintenance-overlay" class="maintenance-wrapper">
         <div class="maintenance-card">
             <h1 class="maint-title">В РАЗРАБОТКЕ</h1>
 
             <pre class="ascii-barrier" aria-hidden="true">
-      <span class="beacon">(●)</span>                           <span class="beacon">(●)</span>
-   ╔═══╩═════════════════════════════╩═══╗
-   ║  / / / / / / / / / / / / / / / / /  ║
-   ╠═════════════════════════════════════╣
-   ║   [ ВНИМАНИЕ: ИНЖЕНЕРНЫЕ РАБОТЫ ]   ║
-   ╠═════════════════════════════════════╣
-   ║  \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \  ║
-   ╚═══╦═════════════════════════════╦═══╝
-       ║            /▲\              ║
-       ║           /███\      /▲\    ║
-   ════╩══════════/█████\════/███\═══╩════
+      <span class="beacon">[!]</span>                           <span class="beacon">[!]</span>
+   ╔═══════════════════════════════════╗
+   ║  / / / / / / / / / / / / / / / /  ║
+   ╠═══════════════════════════════════╣
+   ║   [ ВНИМАНИЕ: ИНЖЕНЕРНЫЙ ОТСЕК ]  ║
+   ╠═══════════════════════════════════╣
+   ║  \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \  ║
+   ╚═════════════╦═════════════╦═══════╝
+       ║            /!\            ║
+       ║           /!\ /!\      /!\  ║
+   ════╩══════════/!\ /!\ /!\══/!\ /!\╩════
             </pre>
 
             <p class="maint-lead">
-                Терминал ЦК находится на техническом обслуживании, но мы скоро вернёмся в строй!
+                Терминал ЦК временно отключён на обслуживание, но вы можете получить к нему доступ.
             </p>
             <p class="maint-sub">
-                Специальный протокол доступа открыт только для персонала Delta Corp.
+                Авторизованный персонал должен ввести ключ доступа Delta Corp.
             </p>
 
             <form id="maint-access-form" class="maint-form" autocomplete="off">
-                <input 
-                    type="password" 
-                    id="maint-code-input" 
-                    class="maint-input" 
-                    placeholder="Введите код доступа..." 
-                    maxlength="20"
+                <input
+                    type="password"
+                    id="maint-code-input"
+                    class="maint-input"
+                    placeholder="Введите код доступа..."
+                    maxlength="32"
                     required
                 >
                 <button type="submit" class="maint-btn">АВТОРИЗАЦИЯ</button>
             </form>
 
             <div id="maint-status-msg" class="maint-hint">
-                Введите служебный ключ для принудительного снятия блокировки сектора.
+                Введите выданный ключ для подтверждения уровня допуска.
             </div>
 
             <div class="maint-footer">
-                Терминал «Луна Фронтир 18+» // Delta Corp
+                ТЕРМИНАЛ ЛУНА ФРОНТИР 18+ // Delta Corp
             </div>
         </div>
     </div>
 
-    <!-- Точка монтирования для расшифрованного терминала -->
+    <!-- Точка монтирования для расшифрованного интерфейса -->
     <div id="app-mount"></div>
 
     <script src="eye.js"></script>
     <script src="vault.js"></script>
     <script>
-        (function() {
-            const overlay = document.getElementById('maintenance-overlay');
-            const mount = document.getElementById('app-mount');
-            const form = document.getElementById('maint-access-form');
-            const input = document.getElementById('maint-code-input');
-            const statusMsg = document.getElementById('maint-status-msg');
-            const SESSION_KEY = 'dc_sec_token';
+        (function () {
+            "use strict";
+
+            var overlay = document.getElementById('maintenance-overlay');
+            var mount = document.getElementById('app-mount');
+            var form = document.getElementById('maint-access-form');
+            var input = document.getElementById('maint-code-input');
+            var statusMsg = document.getElementById('maint-status-msg');
+            var SESSION_KEY = 'dc_sec_token';
+
+            function setStatus(text, color) {
+                statusMsg.textContent = text;
+                statusMsg.style.color = color || '';
+            }
 
             async function deriveKey(passphrase) {
-                const enc = new TextEncoder();
-                const keyMaterial = await crypto.subtle.importKey(
+                var enc = new TextEncoder();
+                var keyMaterial = await crypto.subtle.importKey(
                     "raw",
                     enc.encode(passphrase),
                     { name: "PBKDF2" },
@@ -102,32 +109,39 @@
                 );
             }
 
-            async function verifyAndBoot(code, isAuto = false) {
+            async function verifyAndBoot(code, isAuto) {
                 try {
-                    const enc = new TextEncoder();
-                    const key = await deriveKey(code);
-                    const iv = enc.encode("DeltaCorpIV1");
-                    const cipherBytes = Uint8Array.from(atob(window.__DC_VAULT__), c => c.charCodeAt(0));
-                    
-                    const decrypted = await crypto.subtle.decrypt(
+                    if (!window.__DC_VAULT__) {
+                        throw new Error('Vault not loaded');
+                    }
+
+                    var enc = new TextEncoder();
+                    var key = await deriveKey(code);
+                    var iv = enc.encode("DeltaCorpIV1");
+                    var cipherBytes = Uint8Array.from(atob(window.__DC_VAULT__), function (c) {
+                        return c.charCodeAt(0);
+                    });
+
+                    var decrypted = await crypto.subtle.decrypt(
                         { name: "AES-GCM", iv: iv },
                         key,
                         cipherBytes
                     );
-                    
-                    const payload = JSON.parse(new TextDecoder().decode(decrypted));
+
+                    var payload = JSON.parse(new TextDecoder().decode(decrypted));
                     sessionStorage.setItem(SESSION_KEY, code);
 
                     if (!isAuto) {
-                        statusMsg.textContent = '[ КЛЮЧ ПРИНЯТ // ЗАГРУЗКА АРХИВА ЦК... ]';
-                        statusMsg.style.color = '#33ff66';
+                        setStatus('[ ДОСТУП ПОДТВЕРЖДЁН // ЗАГРУЗКА СИСТЕМЫ... ]', '#33ff66');
                     }
 
-                    setTimeout(() => {
-                        overlay.remove();
+                    setTimeout(function () {
+                        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
                         mount.innerHTML = payload.html;
-                        payload.scripts.forEach(src => {
-                            const s = document.createElement('script');
+
+                        var scripts = Array.isArray(payload.scripts) ? payload.scripts : [];
+                        scripts.forEach(function (src) {
+                            var s = document.createElement('script');
                             s.src = src + '?v=' + Date.now();
                             s.async = false;
                             document.body.appendChild(s);
@@ -138,22 +152,22 @@
                     sessionStorage.removeItem(SESSION_KEY);
                     if (!isAuto) {
                         input.value = '';
-                        statusMsg.textContent = '[ ОШИБКА: ОТКАЗ В ДОСТУПЕ // НЕВЕРНЫЙ КЛЮЧ ]';
-                        statusMsg.style.color = '#ff4444';
+                        setStatus('[ ОШИБКА: НЕВЕРНЫЙ КЛЮЧ ДОСТУПА // ОТКАЗАНО ]', '#ff4444');
                         overlay.classList.add('alert-flash');
-                        setTimeout(() => overlay.classList.remove('alert-flash'), 400);
+                        setTimeout(function () { overlay.classList.remove('alert-flash'); }, 400);
                     }
+                    console.error('DeltaCorp vault unlock failed:', err);
                 }
             }
 
-            const saved = sessionStorage.getItem(SESSION_KEY);
+            var saved = sessionStorage.getItem(SESSION_KEY);
             if (saved) {
                 verifyAndBoot(saved, true);
             }
 
-            form.addEventListener('submit', (e) => {
+            form.addEventListener('submit', function (e) {
                 e.preventDefault();
-                verifyAndBoot(input.value.trim(), false);
+                verifyAndBoot((input.value || '').trim(), false);
             });
         })();
     </script>
