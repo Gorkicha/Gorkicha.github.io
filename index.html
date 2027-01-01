@@ -104,8 +104,9 @@
 
             async function verifyAndBoot(code, isAuto = false) {
                 try {
+                    const enc = new TextEncoder();
                     const key = await deriveKey(code);
-                    const iv = Uint8Array.from(atob("9xK2mP7vL4qR1wZ8"), c => c.charCodeAt(0));
+                    const iv = enc.encode("DeltaCorpIV1");
                     const cipherBytes = Uint8Array.from(atob(window.__DC_VAULT__), c => c.charCodeAt(0));
                     
                     const decrypted = await crypto.subtle.decrypt(
