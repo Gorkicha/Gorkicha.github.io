@@ -204,11 +204,13 @@ item.role.toLowerCase().includes(query) ||
 item.folder.toLowerCase().includes(query) ||
 item.bio.toLowerCase().includes(query);
 if (match) {
-if (!folders[item.folder]) folders[item.folder] = [];
-folders[item.folder].push(item);
+if (!folders[item.folder]) {
+folders[item.folder] = [];
+}
+    folders[item.folder].push(item);
 }
 });
-    const folderNames = Object.keys(folders);
+const folderNames = Object.keys(folders);
 if (folderNames.length === 0) {
 const noRes = document.createElement("div");
 noRes.className = "db-no-results";
@@ -228,7 +230,7 @@ fileItem.className = "db-file-item";
 if (item.status === "В РОЗЫСКЕ" || item.status === "ЗАСЕКРЕЧЕНО" || item.status === "РЕКОНСТРУКЦИЯ") {
 fileItem.classList.add("db-file-wanted");
 }
-const idSpan = document.createElement("span");
+    const idSpan = document.createElement("span");
 idSpan.className = "db-file-id";
 idSpan.textContent = [${item.id}];
 const nameSpan = document.createElement("span");
@@ -236,7 +238,7 @@ nameSpan.className = "db-file-name";
 nameSpan.textContent =  ${item.name};
 fileItem.appendChild(idSpan);
 fileItem.appendChild(nameSpan);
-    fileItem.addEventListener("click", () => {
+fileItem.addEventListener("click", () => {
 document.querySelectorAll(".db-file-item").forEach(el => el.classList.remove("active"));
 fileItem.classList.add("active");
 pathLabel.textContent = ROOT://DELTA_CORP/ARCHIVE/${item.id}.DAT;
@@ -254,13 +256,13 @@ const header = document.createElement("div");
 header.className = "dossier-header";
 const title = document.createElement("h3");
 title.textContent = АРХИВНАЯ ЗАПИСЬ № ${item.id};
-const badge = document.createElement("span");
+    const badge = document.createElement("span");
 badge.className = "dossier-status";
 badge.textContent = item.status;
 if (item.status === "В РОЗЫСКЕ" || item.status === "ЛИКВИДИРОВАН" || item.status === "ЗАСЕКРЕЧЕНО") {
 badge.classList.add("status-danger");
 }
-    header.appendChild(title);
+header.appendChild(title);
 header.appendChild(badge);
 card.appendChild(header);
 const grid = document.createElement("div");
@@ -282,12 +284,12 @@ lblEl.textContent = label;
 const valEl = document.createElement("span");
 valEl.className = "dossier-value";
 valEl.textContent = val;
-row.appendChild(lblEl);
+    row.appendChild(lblEl);
 row.appendChild(valEl);
 grid.appendChild(row);
 });
 card.appendChild(grid);
-    const bioTitle = document.createElement("div");
+const bioTitle = document.createElement("div");
 bioTitle.className = "dossier-section-title";
 bioTitle.textContent = "// ОСНОВНАЯ СВОДКА И ПРОТОКОЛ:";
 card.appendChild(bioTitle);
@@ -311,10 +313,10 @@ card.appendChild(ul);
 }
 viewerPane.appendChild(card);
 }
-searchInput.addEventListener("input", (e) => {
+    searchInput.addEventListener("input", (e) => {
 renderFileList(e.target.value);
 });
-    renderFileList();
+renderFileList();
 }
 // Инициализация сразу при монтировании скрипта
 initPersonnelDatabase();
