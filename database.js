@@ -146,10 +146,6 @@ const PERSONNEL_DB = [
     }
 ];
 
-// ============================================================================
-// ИНИЦИАЛИЗАЦИЯ И РЕНДЕР ФАЙЛОВОЙ СИСТЕМЫ
-// ============================================================================
-
 function initPersonnelDatabase() {
     const container = document.getElementById("db-mount-point");
     if (!container) return;
@@ -159,7 +155,6 @@ function initPersonnelDatabase() {
     const wrapper = document.createElement("div");
     wrapper.className = "db-terminal-wrapper";
 
-    // Верхняя панель
     const topBar = document.createElement("div");
     topBar.className = "db-topbar";
 
@@ -175,17 +170,18 @@ function initPersonnelDatabase() {
     topBar.appendChild(pathLabel);
     topBar.appendChild(searchInput);
 
-    // Рабочая область
     const workspace = document.createElement("div");
     workspace.className = "db-workspace";
 
     const fileListPane = document.createElement("div");
     fileListPane.className = "db-sidebar";
-const viewerPane = document.createElement("div");
-viewerPane.className = "db-viewer";
-const emptyMsg = document.createElement("div");
-emptyMsg.className = "db-empty-state";
-emptyMsg.textContent = "[ ВЫБЕРИТЕ ЗАПИСЬ ИЗ АРХИВА СЛЕВА ДЛЯ ДЕШИФРОВКИ ]";
+
+    const viewerPane = document.createElement("div");
+    viewerPane.className = "db-viewer";
+
+    const emptyMsg = document.createElement("div");
+    emptyMsg.className = "db-empty-state";
+    emptyMsg.textContent = "[ ВЫБЕРИТЕ ЗАПИСЬ ИЗ АРХИВА СЛЕВА ДЛЯ ДЕШИФРОВКИ ]";
 viewerPane.appendChild(emptyMsg);
 workspace.appendChild(fileListPane);
 workspace.appendChild(viewerPane);
@@ -205,9 +201,9 @@ item.folder.toLowerCase().includes(query) ||
 item.bio.toLowerCase().includes(query);
 if (match) {
 if (!folders[item.folder]) {
-folders[item.folder] = [];
+folders[item.folder] = new Array();
 }
-    folders[item.folder].push(item);
+folders[item.folder].push(item);
 }
 });
 const folderNames = Object.keys(folders);
@@ -216,7 +212,7 @@ const noRes = document.createElement("div");
 noRes.className = "db-no-results";
 noRes.textContent = "> СОВПАДЕНИЙ В АРХИВЕ НЕ НАЙДЕНО";
 fileListPane.appendChild(noRes);
-return;
+    return;
 }
 folderNames.forEach(folderName => {
 const folderHeader = document.createElement("div");
@@ -230,7 +226,7 @@ fileItem.className = "db-file-item";
 if (item.status === "В РОЗЫСКЕ" || item.status === "ЗАСЕКРЕЧЕНО" || item.status === "РЕКОНСТРУКЦИЯ") {
 fileItem.classList.add("db-file-wanted");
 }
-    const idSpan = document.createElement("span");
+const idSpan = document.createElement("span");
 idSpan.className = "db-file-id";
 idSpan.textContent = [${item.id}];
 const nameSpan = document.createElement("span");
@@ -244,7 +240,7 @@ fileItem.classList.add("active");
 pathLabel.textContent = ROOT://DELTA_CORP/ARCHIVE/${item.id}.DAT;
 renderDossier(item);
 });
-fileListPane.appendChild(fileItem);
+    fileListPane.appendChild(fileItem);
 });
 });
 }
@@ -256,7 +252,7 @@ const header = document.createElement("div");
 header.className = "dossier-header";
 const title = document.createElement("h3");
 title.textContent = АРХИВНАЯ ЗАПИСЬ № ${item.id};
-    const badge = document.createElement("span");
+const badge = document.createElement("span");
 badge.className = "dossier-status";
 badge.textContent = item.status;
 if (item.status === "В РОЗЫСКЕ" || item.status === "ЛИКВИДИРОВАН" || item.status === "ЗАСЕКРЕЧЕНО") {
@@ -271,7 +267,7 @@ const fields = [
 ["ОБЪЕКТ / НАИМЕНОВАНИЕ:", item.name],
 ["КЛАССИФИКАЦИЯ / ДОЛЖНОСТЬ:", item.role],
 ["ПРИНАДЛЕЖНОСТЬ / СЕКТОР:", item.department],
-["БИОТИП / СТРУКТУРА:", item.species],
+    ["БИОТИП / СТРУКТУРА:", item.species],
 ["ВОЗРАСТ / ДАТИРОВКА:", item.age],
 ["ГРИФ СЕКРЕТНОСТИ:", item.clearance]
 ];
@@ -284,7 +280,7 @@ lblEl.textContent = label;
 const valEl = document.createElement("span");
 valEl.className = "dossier-value";
 valEl.textContent = val;
-    row.appendChild(lblEl);
+row.appendChild(lblEl);
 row.appendChild(valEl);
 grid.appendChild(row);
 });
@@ -299,7 +295,7 @@ bioText.textContent = item.bio;
 card.appendChild(bioText);
 if (item.notes && item.notes.length > 0) {
 const notesTitle = document.createElement("div");
-notesTitle.className = "dossier-section-title";
+    notesTitle.className = "dossier-section-title";
 notesTitle.textContent = "// ПРИЛОЖЕНИЯ И ОТМЕТКИ WHITE GROUP / ЦК:";
 card.appendChild(notesTitle);
 const ul = document.createElement("ul");
@@ -313,10 +309,9 @@ card.appendChild(ul);
 }
 viewerPane.appendChild(card);
 }
-    searchInput.addEventListener("input", (e) => {
+searchInput.addEventListener("input", (e) => {
 renderFileList(e.target.value);
 });
 renderFileList();
 }
-// Инициализация сразу при монтировании скрипта
 initPersonnelDatabase();
