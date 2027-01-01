@@ -1,7 +1,39 @@
-﻿// eye.js — Procedural ASCII "eye" background on #eye-canvas.
+﻿// eye.js — Procedural ASCII "eye" background on #eye-canvas + reactive anomaly modes.
 // Defensive: works even if optional boot elements are absent.
 (function () {
   "use strict";
+
+  const MODES = {
+    normal:  { iris: 0.44, pupil: 0.18, lid: 1.0,  jitter: 0,  rgb: "51, 255, 102",  highlight: "225, 255, 235" },
+    anomaly: { iris: 0.40, pupil: 0.08, lid: 0.62, jitter: 9,  rgb: "90, 210, 255",  highlight: "210, 245, 255" },
+    danger:  { iris: 0.42, pupil: 0.06, lid: 0.54, jitter: 16, rgb: "255, 80, 80",   highlight: "255, 210, 210" }
+  };
+
+  let alertMode = "normal";
+  let glitchUntil = 0;
+  let glitchTimer = null;
+
+  function setAlertMode(mode) {
+    alertMode = Object.prototype.hasOwnProperty.call(MODES, mode) ? mode : "normal";
+    return alertMode;
+  }
+
+  function glitch(ms) {
+    const dur = Math.max(80, Number(ms) || 340);
+    glitchUntil = performance.now() + dur;
+    document.body.classList.add("terminal-glitch");
+    if (glitchTimer) clearTimeout(glitchTimer);
+    glitchTimer = setTimeout(function () {
+      document.body.classList.remove("terminal-glitch");
+    }, dur);
+  }
+
+  // Публичный хук для терминала и архива
+  window.DC_EYE = Object.freeze({
+    setAlertMode: setAlertMode,
+    glitch: glitch,
+    getAlertMode: function () { return alertMode; }
+  });
 
   function initAsciiEye() {
     const canvas = document.getElementById("eye-canvas");
@@ -21,6 +53,7 @@
     resize();
 
     const ramp = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+    const glitchChars = "#%&@?!*$";
 
     let targetX = 0;
     let targetY = 0;
@@ -47,17 +80,22 @@
 
     function render() {
       ctx.clearRect(0, 0, width, height);
-      time += 0.03;
+      const now = performance.now();
+      const cfg = MODES[alertMode] || MODES.normal;
+      const inGlitch = now < glitchUntil;
+      const agitated = alertMode !== "normal" || inGlitch;
 
-      const microX = Math.sin(time * 0.7) * 0.04;
-      const microY = Math.cos(time * 0.5) * 0.03;
-      lookX += (targetX * 0.42 + microX - lookX) * 0.08;
-      lookY += (targetY * 0.28 + microY - lookY) * 0.08;
+      time += agitated ? 0.055 : 0.03;
 
-      const blinkCycle = time % 16;
+      const microX = Math.sin(time * 0.7) * (agitated ? 0.09 : 0.04);
+      const microY = Math.cos(time * 0.5) * (agitated ? 0.07 : 0.03);
+      lookX += (targetX * 0.42 + microX - lookX) * (agitated ? 0.14 : 0.08);
+      lookY += (targetY * 0.28 + microY - lookY) * (agitated ? 0.14 : 0.08);
+
+      const blinkCycle = time % (agitated ? 8 : 16);
       let blinkAmount = 0;
-      if (blinkCycle > 15.3) {
-        blinkAmount = Math.sin(((blinkCycle - 15.3) / 0.7) * Math.PI);
+      if (blinkCycle > (agitated ? 7.4 : 15.3)) {
+        blinkAmount = Math.sin(((blinkCycle - (agitated ? 7.4 : 15.3)) / (agitated ? 0.6 : 0.7)) * Math.PI);
       }
 
       const cellW = 7.5;
@@ -74,8 +112,15 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
+      const jitterAmp = cfg.jitter + (inGlitch ? 18 : 0);
+
       for (let r = 0; r < rows; r++) {
         const ny = (r / (rows - 1)) * 2 - 1;
+        const rowOffset = agitated && Math.sin(r * 12.9898 + time * 6.3) > 0.68
+          ? (Math.random() - 0.5) * jitterAmp
+          : 0;
+        const dropRow = agitated && inGlitch && Math.random() < 0.08;
+        if (dropRow) continue;
 
         for (let c = 0; c < cols; c++) {
           const nx = (c / (cols - 1)) * 2 - 1;
@@ -88,10 +133,10 @@
           const lidShiftY = lookY * 0.18;
 
           const upperLidY =
-            -Math.pow(1 - Math.pow(absX / 0.94, 1.65), 0.75) * 0.56 * openFactor +
+            -Math.pow(1 - Math.pow(absX / 0.94, 1.65), 0.75) * 0.56 * cfg.lid * openFactor +
             lidShiftY * 0.6;
           const lowerLidY =
-            Math.pow(1 - Math.pow(absX / 0.94, 1.85), 0.85) * 0.48 * openFactor +
+            Math.pow(1 - Math.pow(absX / 0.94, 1.85), 0.85) * 0.48 * cfg.lid * openFactor +
             lidShiftY * 0.4;
           const creaseY = upperLidY - 0.16 * (1 - absX * 0.5);
 
@@ -112,16 +157,16 @@
             const distIris = Math.sqrt(dx * dx + dy * dy);
             const angleIris = Math.atan2(dy, dx);
 
-            const irisRadius = 0.44;
-            const pupilRadius = 0.18;
+            const irisRadius = cfg.iris;
+            const pupilRadius = cfg.pupil;
 
             if (distIris < irisRadius) {
               if (distIris < pupilRadius) {
                 brightness = 0.06;
               } else {
                 const rays =
-                  Math.sin(angleIris * 28) * 0.14 +
-                  Math.cos(angleIris * 13 + distIris * 10) * 0.1;
+                  Math.sin(angleIris * (agitated ? 40 : 28)) * 0.14 +
+                  Math.cos(angleIris * 13 + distIris * 10 + (agitated ? time * 4 : 0)) * 0.1;
                 const limbus = Math.pow(distIris / irisRadius, 3) * 0.35;
                 brightness = Math.max(0.18, (0.58 + rays - limbus) * scleraLight * 1.25);
               }
@@ -156,18 +201,22 @@
 
           if (brightness <= 0.05) continue;
 
-          const charIdx = Math.min(ramp.length - 1, Math.floor(brightness * (ramp.length - 1)));
-          const ch = ramp[charIdx];
+          let charIdx = Math.min(ramp.length - 1, Math.floor(brightness * (ramp.length - 1)));
+          let ch = ramp[charIdx];
           if (ch === " ") continue;
 
-          const px = startX + c * cellW;
+          if (agitated && Math.random() < (inGlitch ? 0.12 : 0.02)) {
+            ch = glitchChars[Math.floor(Math.random() * glitchChars.length)];
+          }
+
+          const px = startX + c * cellW + rowOffset;
           const py = startY + r * cellH;
 
           if (isHighlight) {
-            ctx.fillStyle = "rgba(225, 255, 235, 1)";
+            ctx.fillStyle = "rgba(" + cfg.highlight + ", 1)";
           } else {
             const alpha = Math.min(1, 0.25 + brightness * 0.85);
-            ctx.fillStyle = "rgba(51, 255, 102, " + alpha + ")";
+            ctx.fillStyle = "rgba(" + cfg.rgb + ", " + alpha + ")";
           }
 
           ctx.fillText(ch, px, py);
@@ -194,7 +243,7 @@
       "CPU: DELTA-CORP QUANTUM CORE @ 4.20 THz",
       "CHECKING MEMORY... 65536 MB OK",
       "CALIBRATING BIOMETRIC OPTIC SENSOR... [OK]",
-      "CONNECTING TO SECTOR: LUNA FRONTIER [18+]...",
+      "CONNECTING TO NODE: DELTA CORP ISB // ЦК...",
       "ENCRYPTED EVENT DIRECTIVE DETECTED...",
       "WARNING: VHS SIGNAL INTERFERENCE DETECTED",
       "SYNCHRONIZING LOCAL TIME CLOCK..."

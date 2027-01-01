@@ -8,8 +8,8 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'">
-    <title>СЛУЖЕБНЫЙ ТЕРМИНАЛ // DELTA CORP</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <title>СЛУЖБА ВНУТРЕННЕЙ БЕЗОПАСНОСТИ // DELTA CORP</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -23,54 +23,62 @@
     <!-- Фоновый ASCII-глаз -->
     <canvas id="eye-canvas" aria-hidden="true"></canvas>
 
-    <!-- Экран технического обслуживания / шлюз доступа -->
-    <div id="maintenance-overlay" class="maintenance-wrapper">
-        <div class="maintenance-card">
-            <h1 class="maint-title">В РАЗРАБОТКЕ</h1>
-
-            <pre class="ascii-barrier" aria-hidden="true">
-      <span class="beacon">[!]</span>                           <span class="beacon">[!]</span>
-   ╔═══════════════════════════════════╗
-   ║  / / / / / / / / / / / / / / / /  ║
-   ╠═══════════════════════════════════╣
-   ║   [ ВНИМАНИЕ: ИНЖЕНЕРНЫЙ ОТСЕК ]  ║
-   ╠═══════════════════════════════════╣
-   ║  \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \  ║
-   ╚═════════════╦═════════════╦═══════╝
-       ║            /!\            ║
-       ║           /!\ /!\      /!\  ║
-   ════╩══════════/!\ /!\ /!\══/!\ /!\╩════
-            </pre>
-
-            <p class="maint-lead">
-                Терминал ЦК временно отключён на обслуживание, но вы можете получить к нему доступ.
-            </p>
-            <p class="maint-sub">
-                Авторизованный персонал должен ввести ключ доступа Delta Corp.
-            </p>
-
-            <form id="maint-access-form" class="maint-form" autocomplete="off" spellcheck="false">
-                <input
-                    type="password"
-                    id="maint-code-input"
-                    class="maint-input"
-                    placeholder="Введите код доступа..."
-                    maxlength="64"
-                    inputmode="numeric"
-                    autocomplete="off"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    required
-                >
-                <button type="submit" id="maint-submit-btn" class="maint-btn">АВТОРИЗАЦИЯ</button>
-            </form>
-
-            <div id="maint-status-msg" class="maint-hint">
-                Введите выданный ключ для подтверждения уровня допуска.
+    <!-- Экран загрузки терминала -->
+    <div id="boot-screen" class="gate-wrapper boot-screen">
+        <div class="gate-card boot-card">
+            <div class="gate-header">
+                <span>ROOT://DELTA_CORP/ISB/BOOT // СЛУЖБА ВНУТРЕННЕЙ БЕЗОПАСНОСТИ</span>
+                <button type="button" class="dc-sound-toggle">[ ЗВУК: ВЫКЛ ]</button>
             </div>
+            <pre class="boot-banner" aria-hidden="true">
+   ____  _____ ______   _____        ____  _____ ____
+  |  _ \| ____|  _ \ \ / / _ \      / ___|| ____/ ___|
+  | | | |  _| | | | \ V / | | |_____\___ \|  _| \___ \
+  | |_| | |___| |_| || || |_| |_____|___) | |___ ___) |
+  |____/|_____|____/ |_| \___/      |____/|_____|____/
 
-            <div class="maint-footer">
-                ТЕРМИНАЛ ЛУНА ФРОНТИР 18+ // Delta Corp
+        INTERNAL SECURITY BUREAU // ARCHIVE TERMINAL
+            </pre>
+            <div id="boot-log" class="boot-log" role="log" aria-live="polite"></div>
+            <div id="boot-skip" class="boot-skip">[ НАЖМИТЕ ENTER ИЛИ КЛИКНИТЕ ДЛЯ ПРОПУСКА ]</div>
+        </div>
+    </div>
+
+    <!-- Командная строка авторизации -->
+    <div id="login-screen" class="gate-wrapper login-screen" hidden>
+        <div class="gate-card cli-card">
+            <div class="gate-header">
+                <span>ROOT@DELTA-ISB:~$ // ТЕРМИНАЛ ДОСТУПА К АРХИВУ СВБ</span>
+                <button type="button" class="dc-sound-toggle">[ ЗВУК: ВЫКЛ ]</button>
+            </div>
+            <pre class="cli-banner" aria-hidden="true">
+  ╔══════════════════════════════════════════════════════╗
+  ║  DELTA CORP // INTERNAL SECURITY BUREAU              ║
+  ║  СЛУЖБА ВНУТРЕННЕЙ БЕЗОПАСНОСТИ // АРХИВ ЛИЧНЫХ ДЕЛ ║
+  ║  [ ACCESS RESTRICTED // AUTHENTICATION REQUIRED ]    ║
+  ╚══════════════════════════════════════════════════════╝
+            </pre>
+            <form id="maint-access-form" class="cli-form" autocomplete="off" spellcheck="false">
+                <div class="cli-line">
+                    <label for="maint-code-input" class="cli-prompt">ROOT@DELTA-ISB:~$ ВВЕДИТЕ КЛЮЧ ДОСТУПА:</label>
+                    <input
+                        type="password"
+                        id="maint-code-input"
+                        class="cli-input"
+                        placeholder="•••••••••"
+                        maxlength="64"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        required
+                    >
+                    <span class="cli-cursor" aria-hidden="true">_</span>
+                </div>
+            </form>
+            <div id="maint-status-msg" class="cli-status">[ ОЖИДАНИЕ КЛЮЧА // ВВЕДИТЕ КОД И НАЖМИТЕ ENTER ]</div>
+            <div class="cli-footnote">
+                <div>[ ПРОТОКОЛ: 5 НЕУДАЧНЫХ ПОПЫТОК -> БЛОКИРОВКА НА 30 СЕК ]</div>
+                <div>СЛУЖБА ВНУТРЕННЕЙ БЕЗОПАСНОСТИ // DELTA CORP</div>
             </div>
         </div>
     </div>
@@ -85,37 +93,265 @@
             "use strict";
 
             // --- Базовая защита от случайного вскрытия через UI (не защита от DevTools) ---
-            document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, { passive: false });
-            document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+            document.addEventListener('contextmenu', function (e) {
+                if (isEditable(e.target)) return;
+                e.preventDefault();
+            }, { passive: false });
+            document.addEventListener('dragstart', function (e) {
+                if (isEditable(e.target)) return;
+                e.preventDefault();
+            });
             document.addEventListener('copy', function (e) {
-                // Разрешаем копирование только из поля ввода кода
-                var t = e.target;
-                if (t && t.id === 'maint-code-input') return;
+                if (isEditable(e.target)) return;
                 e.preventDefault();
             });
             document.addEventListener('keydown', function (e) {
                 var key = (e.key || '').toLowerCase();
                 var ctrl = e.ctrlKey || e.metaKey;
                 if (key === 'f12') { e.preventDefault(); return; }
-                if (ctrl && (key === 'u' || key === 's' || key === 'p')) { e.preventDefault(); return; }
                 if (ctrl && e.shiftKey && (key === 'i' || key === 'j' || key === 'c')) { e.preventDefault(); return; }
+                // В полях ввода разрешаем штатные сочетания редактирования
+                if (isEditable(e.target)) {
+                    if (ctrl && (key === 'u' || key === 's' || key === 'p')) return;
+                    if (ctrl && (key === 'c' || key === 'v' || key === 'x' || key === 'a' || key === 'z')) return;
+                }
+                if (ctrl && (key === 'u' || key === 's' || key === 'p')) { e.preventDefault(); return; }
             }, { capture: true });
 
-            var overlay = document.getElementById('maintenance-overlay');
+            function isEditable(el) {
+                if (!el || !el.tagName) return false;
+                var tag = el.tagName.toLowerCase();
+                if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+                return !!(el.isContentEditable);
+            }
+
+            // === Процедурный ретро-звук (Web Audio API, без внешних файлов) ===
+            var soundEnabled = false;
+            var audioCtx = null;
+            var noiseBuffer = null;
+
+            function getAudioCtx() {
+                if (!audioCtx) {
+                    var AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return null;
+                    audioCtx = new AC();
+                    var len = Math.floor(audioCtx.sampleRate * 0.25);
+                    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+                    var data = noiseBuffer.getChannelData(0);
+                    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+                }
+                if (audioCtx.state === 'suspended') {
+                    try { audioCtx.resume(); } catch (_) {}
+                }
+                return audioCtx;
+            }
+
+            function tone(f0, f1, dur, type, gainVal, delaySec) {
+                if (!soundEnabled) return;
+                var ctx = getAudioCtx();
+                if (!ctx) return;
+                var t = ctx.currentTime + (delaySec || 0);
+                var osc = ctx.createOscillator();
+                var g = ctx.createGain();
+                osc.type = type || 'sine';
+                osc.frequency.setValueAtTime(f0, t);
+                if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.exponentialRampToValueAtTime(gainVal || 0.04, t + 0.006);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + dur + 0.015);
+            }
+
+            function noiseBurst(dur, cutoff, gainVal, delaySec) {
+                if (!soundEnabled) return;
+                var ctx = getAudioCtx();
+                if (!ctx || !noiseBuffer) return;
+                var t = ctx.currentTime + (delaySec || 0);
+                var src = ctx.createBufferSource();
+                src.buffer = noiseBuffer;
+                var flt = ctx.createBiquadFilter();
+                flt.type = 'bandpass';
+                flt.frequency.value = cutoff || 1400;
+                flt.Q.value = 1.2;
+                var g = ctx.createGain();
+                g.gain.setValueAtTime(gainVal || 0.03, t);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                src.connect(flt);
+                flt.connect(g);
+                g.connect(ctx.destination);
+                src.start(t);
+                src.stop(t + dur + 0.015);
+            }
+
+            function playSfx(name) {
+                if (!soundEnabled) return;
+                switch (name) {
+                    case 'key':
+                        tone(950 + Math.random() * 320, 720, 0.022, 'square', 0.016);
+                        noiseBurst(0.012, 2600, 0.01);
+                        break;
+                    case 'boot':
+                        tone(150, 112, 0.07, 'sine', 0.032);
+                        break;
+                    case 'warn':
+                        tone(230, 175, 0.13, 'triangle', 0.04);
+                        break;
+                    case 'dossier':
+                        tone(420, 920, 0.09, 'triangle', 0.042);
+                        tone(1180, 1320, 0.05, 'sine', 0.022, 0.08);
+                        break;
+                    case 'denied':
+                        tone(108, 76, 0.32, 'sawtooth', 0.048);
+                        tone(64, 58, 0.32, 'square', 0.024);
+                        break;
+                    case 'glitch':
+                        noiseBurst(0.16, 900, 0.045);
+                        tone(330, 140, 0.14, 'square', 0.022);
+                        break;
+                    case 'unlock':
+                        tone(330, 330, 0.08, 'sine', 0.032);
+                        tone(440, 440, 0.08, 'sine', 0.032, 0.07);
+                        tone(660, 660, 0.14, 'sine', 0.036, 0.14);
+                        break;
+                    case 'redact':
+                        tone(260, 480, 0.08, 'triangle', 0.032);
+                        break;
+                    case 'toggle':
+                        tone(600, 900, 0.055, 'triangle', 0.028);
+                        break;
+                    default:
+                        tone(520, 460, 0.028, 'square', 0.018);
+                }
+            }
+
+            function syncSoundButtons() {
+                var btns = document.querySelectorAll('.dc-sound-toggle');
+                for (var i = 0; i < btns.length; i++) {
+                    btns[i].textContent = soundEnabled ? '[ ЗВУК: ВКЛ ]' : '[ ЗВУК: ВЫКЛ ]';
+                    btns[i].classList.toggle('on', soundEnabled);
+                    btns[i].setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+                }
+            }
+
+            document.addEventListener('click', function (e) {
+                var btn = e.target && e.target.closest ? e.target.closest('.dc-sound-toggle') : null;
+                if (!btn) return;
+                soundEnabled = !soundEnabled;
+                if (soundEnabled) getAudioCtx(); // инициализация строго по жесту пользователя
+                syncSoundButtons();
+                if (soundEnabled) playSfx('toggle');
+            });
+
+            window.DC_SFX = Object.freeze({
+                play: playSfx,
+                isEnabled: function () { return soundEnabled; },
+                setEnabled: function (on) {
+                    soundEnabled = !!on;
+                    if (soundEnabled) getAudioCtx();
+                    syncSoundButtons();
+                }
+            });
+            syncSoundButtons();
+
+            // === Загрузочная последовательность ===
+            var bootScreen = document.getElementById('boot-screen');
+            var loginScreen = document.getElementById('login-screen');
+            var bootLog = document.getElementById('boot-log');
+            var bootSkip = document.getElementById('boot-skip');
+
+            var BOOT_LINES = [
+                { tag: 'OK', text: 'Инициализация ядра Delta Corp ISB...' },
+                { tag: 'OK', text: 'Загрузка ядра ROOT://DELTA_CORP/ISB/CORE...' },
+                { tag: 'OK', text: 'Проверка целостности криптомодуля AES-256-GCM...' },
+                { tag: 'OK', text: 'Активация KDF PBKDF2-SHA256 (600000 итераций)...' },
+                { tag: 'OK', text: 'Активация визуального сенсора (ASCII-OPTIC)...' },
+                { tag: 'OK', text: 'Синхронизация защищённого канала White Group / ЦК...' },
+                { tag: 'OK', text: 'Монтирование зашифрованного хранилища Archives.v2...' },
+                { tag: 'WARN', text: 'Зафиксирован несанкционированный запрос к порту терминала' },
+                { tag: 'OK', text: 'Активация фильтрации помех CRT / VHS...' },
+                { tag: 'OK', text: 'Загрузка реестра личных дел СВБ завершена' },
+                { tag: 'OK', text: 'Система готова. Требуется ключ доступа.' }
+            ];
+
+            var bootStep = 0;
+            var bootFinished = false;
+            var bootTimer = null;
+
+            function appendBootLine(entry) {
+                var row = document.createElement('div');
+                row.className = 'boot-line';
+
+                var tag = document.createElement('span');
+                tag.className = 'boot-tag boot-tag-' + entry.tag.toLowerCase();
+                tag.textContent = '[' + entry.tag + ']';
+
+                var text = document.createElement('span');
+                text.className = 'boot-text';
+                text.textContent = ' ' + entry.text;
+
+                row.appendChild(tag);
+                row.appendChild(text);
+                bootLog.appendChild(row);
+                bootLog.scrollTop = bootLog.scrollHeight;
+                playSfx(entry.tag === 'WARN' ? 'warn' : 'boot');
+            }
+
+            function finishBoot() {
+                if (bootFinished) return;
+                bootFinished = true;
+                if (bootTimer) clearTimeout(bootTimer);
+                bootScreen.classList.add('fade-out');
+                setTimeout(function () {
+                    bootScreen.hidden = true;
+                    loginScreen.hidden = false;
+                    input.focus();
+                }, 280);
+            }
+
+            function bootTick() {
+                if (bootFinished) return;
+                if (bootStep < BOOT_LINES.length) {
+                    appendBootLine(BOOT_LINES[bootStep++]);
+                    bootTimer = setTimeout(bootTick, 220 + Math.floor(Math.random() * 180));
+                } else {
+                    bootSkip.textContent = '[ ИНИЦИАЛИЗАЦИЯ ЗАВЕРШЕНА // ПЕРЕХОД К АВТОРИЗАЦИИ ]';
+                    bootTimer = setTimeout(finishBoot, 420);
+                }
+            }
+
+            bootScreen.addEventListener('click', function () {
+                playSfx('key');
+                finishBoot();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (bootFinished) return;
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+                    e.preventDefault();
+                    finishBoot();
+                }
+            }, { capture: true });
+            bootTick();
+
+            // === Шлюз авторизации / расшифровка v2 ===
+            var overlay = loginScreen;
             var mount = document.getElementById('app-mount');
             var form = document.getElementById('maint-access-form');
             var input = document.getElementById('maint-code-input');
-            var submitBtn = document.getElementById('maint-submit-btn');
             var statusMsg = document.getElementById('maint-status-msg');
 
             var SESSION_KEY = 'dc_sec_blob_v2';
-            var SALT_LABEL = 'DELTA_CORP_LUNA_SALT_2027::V2';
+            var SALT_LABEL = 'DELTA_CORP_ISB_SALT_2027::V2';
             var KDF_ITERS = 600000;
             var MAX_ATTEMPTS = 5;
             var LOCKOUT_MS = 30000;
             var attempts = 0;
             var lockedUntil = 0;
             var busy = false;
+            var sessionPass = '';
+            var lockoutTicker = null;
 
             function setStatus(text, color) {
                 statusMsg.textContent = text;
@@ -125,8 +361,7 @@
             function setBusy(state) {
                 busy = !!state;
                 input.disabled = busy;
-                submitBtn.disabled = busy;
-                submitBtn.textContent = busy ? 'ПРОВЕРКА...' : 'АВТОРИЗАЦИЯ';
+                input.placeholder = busy ? 'ПРОВЕРКА...' : '•••••••••';
             }
 
             function delay(ms) {
@@ -143,9 +378,20 @@
             }
 
             function constantTimeLikeDelay(baseMs) {
-                // Небольшая рандомизация, чтобы усложнить тайминг-оценку
                 var jitter = Math.floor(Math.random() * 120);
                 return delay(baseMs + jitter);
+            }
+
+            function xorLabelSalt(saltBytes, labelHash) {
+                var mixedSalt = new Uint8Array(16);
+                for (var i = 0; i < 16; i++) mixedSalt[i] = saltBytes[i] ^ labelHash[i];
+                return mixedSalt;
+            }
+
+            async function getLabelHash() {
+                var labelBytes = new TextEncoder().encode(SALT_LABEL);
+                var hashBuf = await crypto.subtle.digest('SHA-256', labelBytes);
+                return new Uint8Array(hashBuf).slice(0, 16);
             }
 
             async function deriveKey(passphrase, saltBytes) {
@@ -177,8 +423,7 @@
                 for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
                 if (bytes.length < (16 + 12 + 16 + 1)) throw new Error('Vault blob too small');
 
-                // Формат v2: [salt(16)] [iv(12)] [tag(16)] [ciphertext+tagged? no, AES-GCM tag separate in WebCrypto]
-                // Мы храним tag отдельно для явности и совместимости с Node-скриптом сборки.
+                // Формат v2: [salt(16)] [iv(12)] [tag(16)] [ciphertext]
                 var salt = bytes.slice(0, 16);
                 var iv = bytes.slice(16, 28);
                 var tag = bytes.slice(28, 44);
@@ -193,7 +438,6 @@
             }
 
             function normalizePayload(payload) {
-                // Совместимость с текущим форматом и будущими вариантами
                 if (!payload || typeof payload !== 'object') throw new Error('Bad payload');
                 var html = typeof payload.html === 'string' ? payload.html : (typeof payload.h === 'string' ? payload.h : '');
                 if (!html) throw new Error('Payload missing html');
@@ -215,7 +459,6 @@
                         }
                     }
                 } else if (Array.isArray(payload.s)) {
-                    // Короткий формат: [{t:'i',c:'...'}] или [{t:'s',src:'...'}]
                     for (var j = 0; j < payload.s.length; j++) {
                         var it = payload.s[j];
                         if (it && it.t === 'i' && typeof it.c === 'string') scripts.push({ type: 'inline', value: it.c });
@@ -230,31 +473,83 @@
                     throw new Error('Vault missing');
                 }
                 var parts = parseVaultBlob(window.__DC_VAULT__);
-
-                // Дополнительный контекст в соль (домен разделения) через XOR с label-хэшем
-                var labelBytes = new TextEncoder().encode(SALT_LABEL);
-                var labelHashBuf = await crypto.subtle.digest('SHA-256', labelBytes);
-                var labelHash = new Uint8Array(labelHashBuf).slice(0, 16);
-                var mixedSalt = new Uint8Array(16);
-                for (var i = 0; i < 16; i++) mixedSalt[i] = parts.salt[i] ^ labelHash[i];
-
+                var mixedSalt = xorLabelSalt(parts.salt, await getLabelHash());
                 var key = await deriveKey(passphrase, mixedSalt);
                 var plainBuf = await crypto.subtle.decrypt(
                     { name: 'AES-GCM', iv: parts.iv },
                     key,
                     parts.combined
                 );
-
                 var json = new TextDecoder().decode(plainBuf);
-                var payload = JSON.parse(json);
-                return normalizePayload(payload);
+                return normalizePayload(JSON.parse(json));
             }
+
+            // === Шифрование v2 в браузере (используется админ-панелью для экспорта vault.js) ===
+            async function encryptPayload(payload, passphrase) {
+                if (!passphrase) throw new Error('Ключ не задан');
+                var salt = crypto.getRandomValues(new Uint8Array(16));
+                var iv = crypto.getRandomValues(new Uint8Array(12));
+                var mixedSalt = xorLabelSalt(salt, await getLabelHash());
+
+                var enc = new TextEncoder();
+                var keyMaterial = await crypto.subtle.importKey(
+                    'raw',
+                    enc.encode(passphrase),
+                    { name: 'PBKDF2' },
+                    false,
+                    ['deriveKey']
+                );
+                var key = await crypto.subtle.deriveKey(
+                    { name: 'PBKDF2', salt: mixedSalt, iterations: KDF_ITERS, hash: 'SHA-256' },
+                    keyMaterial,
+                    { name: 'AES-GCM', length: 256 },
+                    false,
+                    ['encrypt']
+                );
+                var plain = enc.encode(JSON.stringify(payload));
+                var cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, plain);
+
+                // WebCrypto возвращает ciphertext||tag; раскладываем в формат v2
+                var tag = new Uint8Array(cipherBuf.slice(cipherBuf.byteLength - 16));
+                var ciphertext = new Uint8Array(cipherBuf.slice(0, cipherBuf.byteLength - 16));
+                var packed = new Uint8Array(16 + 12 + 16 + ciphertext.length);
+                packed.set(salt, 0);
+                packed.set(iv, 16);
+                packed.set(tag, 28);
+                packed.set(ciphertext, 44);
+
+                var bin = '';
+                for (var i = 0; i < packed.length; i++) bin += String.fromCharCode(packed[i]);
+                return btoa(bin);
+            }
+
+            // Доступ к v2-шифрованию только после разблокировки; пароль не покидает замыкание
+            window.DC_ISB_VAULT = Object.freeze({
+                iterations: KDF_ITERS,
+                saltLabel: SALT_LABEL,
+                encryptWithSession: async function (payload, optionalPass) {
+                    var pass = typeof optionalPass === 'string' && optionalPass.length ? optionalPass : sessionPass;
+                    if (!pass) throw new Error('Сессия не авторизована');
+                    var b64 = await encryptPayload(payload, pass);
+                    return 'window.__DC_VAULT__="' + b64 + '";\n';
+                }
+            });
 
             function mountPayload(payload) {
                 if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
 
                 // Монтируем HTML (из доверенного расшифрованного payload)
                 mount.innerHTML = payload.html;
+
+                // Кнопка звука в шапке разблокированного терминала
+                var termHeader = mount.querySelector('.terminal-header');
+                if (termHeader) {
+                    var headerSound = document.createElement('button');
+                    headerSound.type = 'button';
+                    headerSound.className = 'dc-sound-toggle';
+                    termHeader.appendChild(headerSound);
+                }
+                syncSoundButtons();
 
                 // Подключаем скрипты
                 for (var i = 0; i < payload.scripts.length; i++) {
@@ -274,76 +569,98 @@
                 clearSensitiveRuntime();
             }
 
-            async function verifyAndBoot(code, isAuto) {
+            function startLockoutTicker() {
+                if (lockoutTicker) clearInterval(lockoutTicker);
+                lockoutTicker = setInterval(function () {
+                    var left = lockedUntil - Date.now();
+                    if (left <= 0) {
+                        clearInterval(lockoutTicker);
+                        lockoutTicker = null;
+                        setStatus('[ БЛОКИРОВКА СНЯТА // ВВЕДИТЕ КЛЮЧ ДОСТУПА ]', '#b8ffca');
+                        return;
+                    }
+                    setStatus('[ ACCESS DENIED // БЛОКИРОВКА: ' + Math.ceil(left / 1000) + ' СЕК. ]', '#ff4444');
+                }, 1000);
+            }
+
+            async function verifyAndBoot(code) {
                 if (busy) return;
 
                 var now = Date.now();
                 if (now < lockedUntil) {
-                    var sec = Math.ceil((lockedUntil - now) / 1000);
-                    setStatus('[ БЛОКИРОВКА ВВОДА: ПОВТОРИТЕ ЧЕРЕЗ ' + sec + ' СЕК. ]', '#ff4444');
+                    setStatus('[ ACCESS DENIED // БЛОКИРОВКА: ' + Math.ceil((lockedUntil - now) / 1000) + ' СЕК. ]', '#ff4444');
                     return;
                 }
 
                 setBusy(true);
                 try {
-                    if (!isAuto) {
-                        setStatus('[ ПРОВЕРКА КЛЮЧА / ДЕРИВАЦИЯ... ]', '#b8ffca');
-                    }
+                    setStatus('[ ПРОВЕРКА КЛЮЧА / ДЕРИВАЦИЯ... ]', '#b8ffca');
 
-                    // Единая задержка для успешного/неуспешного пути (усложняет перебор/тайминг)
                     var t0 = Date.now();
                     var payload = await decryptVault(code);
                     var elapsed = Date.now() - t0;
                     if (elapsed < 350) await delay(350 - elapsed);
                     await constantTimeLikeDelay(120);
 
-                    // Для максимальной защиты пароль не сохраняется (после перезагрузки нужен повторный ввод).
+                    // Пароль не сохраняется в хранилищах браузера
                     try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
-                    if (!isAuto) setStatus('[ ДОСТУП ПОДТВЕРЖДЁН // ЗАГРУЗКА СИСТЕМЫ... ]', '#33ff66');
+                    sessionPass = code;
+                    setStatus('[ ACCESS GRANTED // ЗАГРУЗКА АРХИВА СВБ... ]', '#33ff66');
+                    playSfx('unlock');
 
                     setTimeout(function () {
                         mountPayload(payload);
                         wipeInput();
-                    }, isAuto ? 0 : 350);
+                        playSfx('dossier');
+                    }, 350);
 
                 } catch (err) {
                     attempts += 1;
                     try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
                     wipeInput();
 
-                    // Фейковая работа примерно той же длительности
                     await constantTimeLikeDelay(450);
 
                     if (attempts >= MAX_ATTEMPTS) {
                         lockedUntil = Date.now() + LOCKOUT_MS;
                         attempts = 0;
-                        setStatus('[ ПРЕВЫШЕН ЛИМИТ ПОПЫТОК // ВРЕМЕННАЯ БЛОКИРОВКА ]', '#ff4444');
+                        setStatus('[ ACCESS DENIED // ПРЕВЫШЕН ЛИМИТ ПОПЫТОК: ' + (LOCKOUT_MS / 1000) + ' СЕК. ]', '#ff4444');
+                        startLockoutTicker();
                     } else {
-                        if (!isAuto) {
-                            setStatus('[ ОШИБКА: НЕВЕРНЫЙ КЛЮЧ ДОСТУПА // ОТКАЗАНО ]', '#ff4444');
-                        }
+                        setStatus('[ ACCESS DENIED // НЕВЕРНЫЙ КЛЮЧ ДОСТУПА ]', '#ff4444');
                     }
 
-                    if (!isAuto) {
-                        overlay.classList.add('alert-flash');
-                        setTimeout(function () { overlay.classList.remove('alert-flash'); }, 400);
+                    overlay.classList.add('alert-flash');
+                    playSfx('denied');
+                    if (window.DC_EYE) {
+                        window.DC_EYE.setAlertMode('danger');
+                        window.DC_EYE.glitch(360);
+                        setTimeout(function () {
+                            if (window.DC_EYE) window.DC_EYE.setAlertMode('normal');
+                        }, 1100);
                     }
-
-                    // Не выводим детали ошибки в UI; в консоль тоже минимум
-                    // console.warn('Access denied.');
+                    setTimeout(function () { overlay.classList.remove('alert-flash'); }, 400);
                 } finally {
                     setBusy(false);
+                    if (!overlay.hidden && statusMsg.textContent.indexOf('ОЖИДАНИЕ') === -1 && Date.now() >= lockedUntil) {
+                        input.focus();
+                    }
                 }
             }
 
-            // Авто-восстановление отключено намеренно: пароль не хранится на клиенте.
             try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') return;
+                if (e.key.length === 1 || e.key === 'Backspace') playSfx('key');
+            });
 
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
                 var code = (input.value || '').trim();
                 if (!code) return;
-                verifyAndBoot(code, false);
+                playSfx('key');
+                verifyAndBoot(code);
             });
         })();
     </script>

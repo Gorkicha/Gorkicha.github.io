@@ -45,7 +45,7 @@ const iv = buf.subarray(16, 28);
 const tag = buf.subarray(28, 44);
 const ct = buf.subarray(44);
 
-const label = Buffer.from('DELTA_CORP_LUNA_SALT_2027::V2', 'utf8');
+const label = Buffer.from('DELTA_CORP_ISB_SALT_2027::V2', 'utf8');
 const labelHash = crypto.createHash('sha256').update(label).digest().subarray(0, 16);
 const mixedSalt = Buffer.alloc(16);
 for (let i = 0; i < 16; i++) mixedSalt[i] = salt[i] ^ labelHash[i];

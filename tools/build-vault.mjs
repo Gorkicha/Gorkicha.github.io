@@ -41,7 +41,7 @@ if (!Number.isFinite(iterations) || iterations < 100000) {
 
 const dbCode = fs.readFileSync(inFile, 'utf8');
 const html = '<div id="main-screen" style="display:block;">' +
-  '<div class="terminal-header">SS14 // ЛУНА ФРОНТИР 18+ // АРХИВ ЛИЧНЫХ ДЕЛ ЦК</div>' +
+  '<div class="terminal-header">СЛУЖБА ВНУТРЕННЕЙ БЕЗОПАСНОСТИ // DELTA CORP // АРХИВ ЛИЧНЫХ ДЕЛ СВБ</div>' +
   '<div id="db-mount-point"></div>' +
   '<div class="terminal-footer">Delta Corp // Уровень допуска подтверждён // Канал зашифрован</div>' +
   '</div>';
@@ -54,7 +54,7 @@ const payload = JSON.stringify({
 
 const salt = crypto.randomBytes(16);
 const iv = crypto.randomBytes(12);
-const label = Buffer.from('DELTA_CORP_LUNA_SALT_2027::V2', 'utf8');
+const label = Buffer.from('DELTA_CORP_ISB_SALT_2027::V2', 'utf8');
 const labelHash = crypto.createHash('sha256').update(label).digest().subarray(0, 16);
 const mixedSalt = Buffer.alloc(16);
 for (let i = 0; i < 16; i++) mixedSalt[i] = salt[i] ^ labelHash[i];
