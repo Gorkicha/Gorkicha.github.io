@@ -3,7 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>В РАЗРАБОТКЕ | ТЕРМИНАЛ ЦК</title>
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'">
+    <title>СЛУЖЕБНЫЙ ТЕРМИНАЛ // DELTA CORP</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -43,16 +49,20 @@
                 Авторизованный персонал должен ввести ключ доступа Delta Corp.
             </p>
 
-            <form id="maint-access-form" class="maint-form" autocomplete="off">
+            <form id="maint-access-form" class="maint-form" autocomplete="off" spellcheck="false">
                 <input
                     type="password"
                     id="maint-code-input"
                     class="maint-input"
                     placeholder="Введите код доступа..."
-                    maxlength="32"
+                    maxlength="64"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
                     required
                 >
-                <button type="submit" class="maint-btn">АВТОРИЗАЦИЯ</button>
+                <button type="submit" id="maint-submit-btn" class="maint-btn">АВТОРИЗАЦИЯ</button>
             </form>
 
             <div id="maint-status-msg" class="maint-hint">
@@ -74,100 +84,266 @@
         (function () {
             "use strict";
 
+            // --- Базовая защита от случайного вскрытия через UI (не защита от DevTools) ---
+            document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, { passive: false });
+            document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+            document.addEventListener('copy', function (e) {
+                // Разрешаем копирование только из поля ввода кода
+                var t = e.target;
+                if (t && t.id === 'maint-code-input') return;
+                e.preventDefault();
+            });
+            document.addEventListener('keydown', function (e) {
+                var key = (e.key || '').toLowerCase();
+                var ctrl = e.ctrlKey || e.metaKey;
+                if (key === 'f12') { e.preventDefault(); return; }
+                if (ctrl && (key === 'u' || key === 's' || key === 'p')) { e.preventDefault(); return; }
+                if (ctrl && e.shiftKey && (key === 'i' || key === 'j' || key === 'c')) { e.preventDefault(); return; }
+            }, { capture: true });
+
             var overlay = document.getElementById('maintenance-overlay');
             var mount = document.getElementById('app-mount');
             var form = document.getElementById('maint-access-form');
             var input = document.getElementById('maint-code-input');
+            var submitBtn = document.getElementById('maint-submit-btn');
             var statusMsg = document.getElementById('maint-status-msg');
-            var SESSION_KEY = 'dc_sec_token';
+
+            var SESSION_KEY = 'dc_sec_blob_v2';
+            var SALT_LABEL = 'DELTA_CORP_LUNA_SALT_2027::V2';
+            var KDF_ITERS = 600000;
+            var MAX_ATTEMPTS = 5;
+            var LOCKOUT_MS = 30000;
+            var attempts = 0;
+            var lockedUntil = 0;
+            var busy = false;
 
             function setStatus(text, color) {
                 statusMsg.textContent = text;
                 statusMsg.style.color = color || '';
             }
 
-            async function deriveKey(passphrase) {
+            function setBusy(state) {
+                busy = !!state;
+                input.disabled = busy;
+                submitBtn.disabled = busy;
+                submitBtn.textContent = busy ? 'ПРОВЕРКА...' : 'АВТОРИЗАЦИЯ';
+            }
+
+            function delay(ms) {
+                return new Promise(function (resolve) { setTimeout(resolve, ms); });
+            }
+
+            function clearSensitiveRuntime() {
+                // Убираем зашифрованный blob из памяти после успешной расшифровки
+                try { delete window.__DC_VAULT__; } catch (_) { window.__DC_VAULT__ = null; }
+            }
+
+            function wipeInput() {
+                input.value = '';
+            }
+
+            function constantTimeLikeDelay(baseMs) {
+                // Небольшая рандомизация, чтобы усложнить тайминг-оценку
+                var jitter = Math.floor(Math.random() * 120);
+                return delay(baseMs + jitter);
+            }
+
+            async function deriveKey(passphrase, saltBytes) {
                 var enc = new TextEncoder();
                 var keyMaterial = await crypto.subtle.importKey(
-                    "raw",
+                    'raw',
                     enc.encode(passphrase),
-                    { name: "PBKDF2" },
+                    { name: 'PBKDF2' },
                     false,
-                    ["deriveKey"]
+                    ['deriveKey']
                 );
                 return crypto.subtle.deriveKey(
                     {
-                        name: "PBKDF2",
-                        salt: enc.encode("DELTA_CORP_LUNA_SALT_2027"),
-                        iterations: 100000,
-                        hash: "SHA-256"
+                        name: 'PBKDF2',
+                        salt: saltBytes,
+                        iterations: KDF_ITERS,
+                        hash: 'SHA-256'
                     },
                     keyMaterial,
-                    { name: "AES-GCM", length: 256 },
+                    { name: 'AES-GCM', length: 256 },
                     false,
-                    ["decrypt"]
+                    ['decrypt']
                 );
             }
 
+            function parseVaultBlob(b64) {
+                var binary = atob(b64);
+                var bytes = new Uint8Array(binary.length);
+                for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                if (bytes.length < (16 + 12 + 16 + 1)) throw new Error('Vault blob too small');
+
+                // Формат v2: [salt(16)] [iv(12)] [tag(16)] [ciphertext+tagged? no, AES-GCM tag separate in WebCrypto]
+                // Мы храним tag отдельно для явности и совместимости с Node-скриптом сборки.
+                var salt = bytes.slice(0, 16);
+                var iv = bytes.slice(16, 28);
+                var tag = bytes.slice(28, 44);
+                var ciphertext = bytes.slice(44);
+
+                // WebCrypto ожидает ciphertext||tag
+                var combined = new Uint8Array(ciphertext.length + tag.length);
+                combined.set(ciphertext, 0);
+                combined.set(tag, ciphertext.length);
+
+                return { salt: salt, iv: iv, combined: combined };
+            }
+
+            function normalizePayload(payload) {
+                // Совместимость с текущим форматом и будущими вариантами
+                if (!payload || typeof payload !== 'object') throw new Error('Bad payload');
+                var html = typeof payload.html === 'string' ? payload.html : (typeof payload.h === 'string' ? payload.h : '');
+                if (!html) throw new Error('Payload missing html');
+
+                var scripts = [];
+                if (Array.isArray(payload.scripts)) {
+                    for (var i = 0; i < payload.scripts.length; i++) {
+                        var s = payload.scripts[i];
+                        if (typeof s === 'string') {
+                            scripts.push({ type: 'src', value: s });
+                        } else if (s && typeof s === 'object') {
+                            if (s.type === 'inline' && typeof s.code === 'string') {
+                                scripts.push({ type: 'inline', value: s.code });
+                            } else if (s.type === 'src' && typeof s.src === 'string') {
+                                scripts.push({ type: 'src', value: s.src });
+                            } else if (typeof s.src === 'string') {
+                                scripts.push({ type: 'src', value: s.src });
+                            }
+                        }
+                    }
+                } else if (Array.isArray(payload.s)) {
+                    // Короткий формат: [{t:'i',c:'...'}] или [{t:'s',src:'...'}]
+                    for (var j = 0; j < payload.s.length; j++) {
+                        var it = payload.s[j];
+                        if (it && it.t === 'i' && typeof it.c === 'string') scripts.push({ type: 'inline', value: it.c });
+                        if (it && it.t === 's' && typeof it.src === 'string') scripts.push({ type: 'src', value: it.src });
+                    }
+                }
+                return { html: html, scripts: scripts };
+            }
+
+            async function decryptVault(passphrase) {
+                if (!window.__DC_VAULT__ || typeof window.__DC_VAULT__ !== 'string') {
+                    throw new Error('Vault missing');
+                }
+                var parts = parseVaultBlob(window.__DC_VAULT__);
+
+                // Дополнительный контекст в соль (домен разделения) через XOR с label-хэшем
+                var labelBytes = new TextEncoder().encode(SALT_LABEL);
+                var labelHashBuf = await crypto.subtle.digest('SHA-256', labelBytes);
+                var labelHash = new Uint8Array(labelHashBuf).slice(0, 16);
+                var mixedSalt = new Uint8Array(16);
+                for (var i = 0; i < 16; i++) mixedSalt[i] = parts.salt[i] ^ labelHash[i];
+
+                var key = await deriveKey(passphrase, mixedSalt);
+                var plainBuf = await crypto.subtle.decrypt(
+                    { name: 'AES-GCM', iv: parts.iv },
+                    key,
+                    parts.combined
+                );
+
+                var json = new TextDecoder().decode(plainBuf);
+                var payload = JSON.parse(json);
+                return normalizePayload(payload);
+            }
+
+            function mountPayload(payload) {
+                if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+
+                // Монтируем HTML (из доверенного расшифрованного payload)
+                mount.innerHTML = payload.html;
+
+                // Подключаем скрипты
+                for (var i = 0; i < payload.scripts.length; i++) {
+                    var item = payload.scripts[i];
+                    if (item.type === 'inline') {
+                        var s = document.createElement('script');
+                        s.text = item.value;
+                        document.body.appendChild(s);
+                    } else if (item.type === 'src') {
+                        var ext = document.createElement('script');
+                        ext.src = item.value + '?v=' + Date.now();
+                        ext.async = false;
+                        document.body.appendChild(ext);
+                    }
+                }
+
+                clearSensitiveRuntime();
+            }
+
             async function verifyAndBoot(code, isAuto) {
+                if (busy) return;
+
+                var now = Date.now();
+                if (now < lockedUntil) {
+                    var sec = Math.ceil((lockedUntil - now) / 1000);
+                    setStatus('[ БЛОКИРОВКА ВВОДА: ПОВТОРИТЕ ЧЕРЕЗ ' + sec + ' СЕК. ]', '#ff4444');
+                    return;
+                }
+
+                setBusy(true);
                 try {
-                    if (!window.__DC_VAULT__) {
-                        throw new Error('Vault not loaded');
-                    }
-
-                    var enc = new TextEncoder();
-                    var key = await deriveKey(code);
-                    var iv = enc.encode("DeltaCorpIV1");
-                    var cipherBytes = Uint8Array.from(atob(window.__DC_VAULT__), function (c) {
-                        return c.charCodeAt(0);
-                    });
-
-                    var decrypted = await crypto.subtle.decrypt(
-                        { name: "AES-GCM", iv: iv },
-                        key,
-                        cipherBytes
-                    );
-
-                    var payload = JSON.parse(new TextDecoder().decode(decrypted));
-                    sessionStorage.setItem(SESSION_KEY, code);
-
                     if (!isAuto) {
-                        setStatus('[ ДОСТУП ПОДТВЕРЖДЁН // ЗАГРУЗКА СИСТЕМЫ... ]', '#33ff66');
+                        setStatus('[ ПРОВЕРКА КЛЮЧА / ДЕРИВАЦИЯ... ]', '#b8ffca');
                     }
+
+                    // Единая задержка для успешного/неуспешного пути (усложняет перебор/тайминг)
+                    var t0 = Date.now();
+                    var payload = await decryptVault(code);
+                    var elapsed = Date.now() - t0;
+                    if (elapsed < 350) await delay(350 - elapsed);
+                    await constantTimeLikeDelay(120);
+
+                    // Для максимальной защиты пароль не сохраняется (после перезагрузки нужен повторный ввод).
+                    try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+                    if (!isAuto) setStatus('[ ДОСТУП ПОДТВЕРЖДЁН // ЗАГРУЗКА СИСТЕМЫ... ]', '#33ff66');
 
                     setTimeout(function () {
-                        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-                        mount.innerHTML = payload.html;
-
-                        var scripts = Array.isArray(payload.scripts) ? payload.scripts : [];
-                        scripts.forEach(function (src) {
-                            var s = document.createElement('script');
-                            s.src = src + '?v=' + Date.now();
-                            s.async = false;
-                            document.body.appendChild(s);
-                        });
-                    }, isAuto ? 0 : 400);
+                        mountPayload(payload);
+                        wipeInput();
+                    }, isAuto ? 0 : 350);
 
                 } catch (err) {
-                    sessionStorage.removeItem(SESSION_KEY);
+                    attempts += 1;
+                    try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+                    wipeInput();
+
+                    // Фейковая работа примерно той же длительности
+                    await constantTimeLikeDelay(450);
+
+                    if (attempts >= MAX_ATTEMPTS) {
+                        lockedUntil = Date.now() + LOCKOUT_MS;
+                        attempts = 0;
+                        setStatus('[ ПРЕВЫШЕН ЛИМИТ ПОПЫТОК // ВРЕМЕННАЯ БЛОКИРОВКА ]', '#ff4444');
+                    } else {
+                        if (!isAuto) {
+                            setStatus('[ ОШИБКА: НЕВЕРНЫЙ КЛЮЧ ДОСТУПА // ОТКАЗАНО ]', '#ff4444');
+                        }
+                    }
+
                     if (!isAuto) {
-                        input.value = '';
-                        setStatus('[ ОШИБКА: НЕВЕРНЫЙ КЛЮЧ ДОСТУПА // ОТКАЗАНО ]', '#ff4444');
                         overlay.classList.add('alert-flash');
                         setTimeout(function () { overlay.classList.remove('alert-flash'); }, 400);
                     }
-                    console.error('DeltaCorp vault unlock failed:', err);
+
+                    // Не выводим детали ошибки в UI; в консоль тоже минимум
+                    // console.warn('Access denied.');
+                } finally {
+                    setBusy(false);
                 }
             }
 
-            var saved = sessionStorage.getItem(SESSION_KEY);
-            if (saved) {
-                verifyAndBoot(saved, true);
-            }
+            // Авто-восстановление отключено намеренно: пароль не хранится на клиенте.
+            try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
 
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
-                verifyAndBoot((input.value || '').trim(), false);
+                var code = (input.value || '').trim();
+                if (!code) return;
+                verifyAndBoot(code, false);
             });
         })();
     </script>

@@ -1,0 +1,11 @@
+# Local decrypted source for the vault (DO NOT COMMIT)
+/database.src.js
+/database.js
+*.local.js
+*.decrypted.js
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
