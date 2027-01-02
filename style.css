@@ -978,3 +978,48 @@ body.terminal-glitch .crt-overlay {
   margin-top: 4px;
 }
 .bio-admin-note { color: rgba(184, 255, 202, 0.65); font-size: 0.76rem; line-height: 1.5; }
+
+/* ===== COLLAPSIBLE FOLDERS ===== */
+.db-folder-title { cursor: pointer; user-select: none; }
+.db-folder-title.collapsed { opacity: 0.78; }
+.db-folder-title .db-folder-name { flex: 1; }
+
+/* ===== TACTICAL MAP ===== */
+.map-view { padding: 12px; }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.map-main { min-width: 0; border: 1px solid rgba(51,255,102,0.25); background: rgba(0,0,0,0.25); }
+.map-header { display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border-bottom:1px solid rgba(51,255,102,0.2); font-size:12px; letter-spacing:0.08em; color:#b8ffca; flex-wrap:wrap; }
+.map-title { color:#d7ffe2; text-shadow:0 0 8px rgba(51,255,102,0.35); }
+.map-status { color:#7dffad; opacity:0.9; }
+.map-controls { display:flex; flex-wrap:wrap; gap:6px; padding:8px 10px; border-bottom:1px solid rgba(51,255,102,0.15); background: rgba(0,20,8,0.35); }
+.map-filter-btn { font-size:11px; padding:4px 8px; opacity:0.78; }
+.map-filter-btn.active { opacity:1; box-shadow: 0 0 8px rgba(51,255,102,0.2) inset; }
+.map-canvas-wrap { position:relative; width:100%; overflow:hidden; background:#020603; }
+.map-canvas { display:block; width:100%; height:auto; min-height:420px; cursor:crosshair; image-rendering: pixelated; }
+.map-tooltip { position:absolute; pointer-events:none; background:rgba(2,12,5,0.95); border:1px solid rgba(51,255,102,0.55); color:#b8ffca; padding:6px 8px; font-size:11px; line-height:1.35; z-index:5; max-width:280px; box-shadow:0 0 12px rgba(51,255,102,0.15); }
+.map-tip-title { color:#eafff1; margin-bottom:4px; text-shadow:0 0 6px rgba(51,255,102,0.35); }
+
+.map-side { border:1px solid rgba(51,255,102,0.25); background: rgba(0,0,0,0.25); min-height: 420px; display:flex; flex-direction:column; }
+.map-side-title { padding:8px 10px; border-bottom:1px solid rgba(51,255,102,0.2); color:#d7ffe2; font-size:12px; letter-spacing:0.08em; }
+.map-side-body { padding:10px; font-size:12px; line-height:1.45; color:#a8eebd; flex:1; overflow:auto; }
+.map-side-hint { color:#76c98f; opacity:0.9; }
+.map-tel-row { display:flex; gap:8px; margin-bottom:6px; align-items:flex-start; }
+.map-tel-k { color:#6fbf88; min-width:92px; flex-shrink:0; }
+.map-tel-v { color:#d9ffe6; word-break:break-word; }
+.map-tel-desc { margin-top:10px; padding-top:8px; border-top:1px dashed rgba(51,255,102,0.2); color:#b8ffca; white-space:pre-wrap; }
+.map-side-actions { padding:10px; border-top:1px solid rgba(51,255,102,0.15); display:flex; flex-wrap:wrap; gap:8px; }
+
+.map-admin { border-top:1px solid rgba(255,176,0,0.25); padding:10px; background: rgba(20,12,0,0.2); }
+.map-admin-title { color:#ffcc66; font-size:11px; margin-bottom:8px; letter-spacing:0.08em; }
+.map-admin-row { display:flex; flex-wrap:wrap; gap:6px; }
+.map-admin-row .admin-btn { font-size:10px; padding:4px 7px; }
+
+@media (max-width: 1100px) {
+  .map-layout { grid-template-columns: 1fr; }
+  .map-side { min-height: 0; }
+}
+@media (max-width: 700px) {
+  .map-canvas { min-height: 300px; }
+  .map-controls { gap:4px; }
+  .map-filter-btn { font-size:10px; }
+}
